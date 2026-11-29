@@ -67,8 +67,9 @@
   body.print-view main .no-print { display: none !important; }
   body.print-view .chart-box { break-inside: avoid; }
   #printRoot { display: block !important; padding: 0 !important; }
-  #printRoot .page { box-shadow: none !important; margin: 0; page-break-after: always; break-after: page; }
-  #printRoot .page:last-child { page-break-after: auto; break-after: auto; }
+  #printRoot .page, #printRoot .a4x2 { box-shadow: none !important; margin: 0; }
+  #printRoot > .page, #printRoot > .a4x2 { page-break-after: always; break-after: page; }
+  #printRoot > :last-child { page-break-after: auto; break-after: auto; }
 }
 /* Гараар бичих нүд */
 .wbox { border: .3mm solid #9a9a9a; border-radius: .6mm; font-size: 15pt; font-family: "Comic Sans MS", cursive; text-align: center; line-height: 7.8mm; color: #000; }
@@ -78,3 +79,8 @@
 .sh-cell b { display: block; font-size: 13pt; text-align: center; line-height: 1.15; }
 .sh-clab { font-size: 6.2pt; line-height: 2.6mm; }
 .wbox.code { border-color: #555; font-family: Arial, sans-serif; font-weight: 700; font-size: 14pt; }
+
+/* A4 хэвтээ дээр 2 A5 */
+.a4x2 { width: 297mm; height: 210mm; display: flex; background: #fff; position: relative; overflow: hidden; }
+.a4x2 > .page { flex: none; width: 148.5mm; }
+.a4x2 > .page + .page::before { content: ""; position: absolute; left: 0; top: 4mm; bottom: 4mm; border-left: .2mm dashed #aaa; }

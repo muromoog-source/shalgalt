@@ -1,7 +1,7 @@
 /* OMR уншигч: зураг → булангийн тэмдэг → гомографи → QR → дугуйн бүрхэлт */
 const OMR = {
   MAXSIDE: 1600,
-  FILL_T: 0.42,      // дугуйг будсан гэж үзэх бүрхэлтийн босго
+  FILL_T: 0.55,      // дугуйг будсан гэж үзэх бүрхэлтийн босго
   DARK_T: 0.22,      // орчны дунджаас хэр бараан байвал "бараан" пиксел
 
   toGray(img) {
@@ -86,7 +86,7 @@ const OMR = {
   /* 4 тэмдгийн хамгийн сайн хослол */
   pickQuad(c) {
     const ASP = (SHEET.M[1][0] - SHEET.M[0][0]) / (SHEET.M[3][1] - SHEET.M[0][1]);
-    let best = null;
+    const found = [];
     const n = c.length;
     for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let d = b + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
       const pts = [c[a], c[b], c[d], c[e]];
@@ -117,9 +117,9 @@ const OMR = {
       if (sizeErr > 0.7) continue;
       const quadArea = A * B;
       const score = Math.abs(asp - ASP) * 3 + opp * 0.6 + Math.log(ar) * 0.3 + sizeErr - Math.log(quadArea / (this._W * this._H)) * 0.6;
-      if (!best || score < best.score) best = { pts, score, A, B };
+      found.push({ pts, score, A, B });
     }
-    return best;
+    return found.sort((a, b) => a.score - b.score).slice(0, 6);
   },
 
   /* sheet(x,y) → image(u,v) гомографи */
@@ -151,21 +151,34 @@ const OMR = {
 
   /* QR хэсгийг тэгшитгэж jsQR-ээр унших */
   readQrRect(G, H) {
-    const { x, y, s } = SHEET.QR;
-    const m = 1.2, N = 300, pad = 30, T = N + 2 * pad;
-    const out = new Uint8ClampedArray(T * T * 4).fill(255);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const sx = x - m + (s + 2 * m) * (i + 0.5) / N, sy = y - m + (s + 2 * m) * (j + 0.5) / N;
-      const [u, v] = H(sx, sy);
-      const ui = Math.round(u), vi = Math.round(v);
-      let val = 255;
-      if (ui >= 0 && vi >= 0 && ui < G.w && vi < G.h) val = G.g[vi * G.w + ui];
-      const o = ((j + pad) * T + i + pad) * 4;
-      out[o] = out[o + 1] = out[o + 2] = val;
-    }
-    const r = jsQR(out, T, T, { inversionAttempts: 'dontInvert' });
-    return r ? r.data : null;
+    return this._qr(G, H, 1.2, 300) || this._qr(G, H, 2.4, 220);
   },
+  _qr(G, H, m, N) {
+    const { x, y, s } = SHEET.QR;
+    const pad = 30, T = N + 2 * pad;
+    const vals = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const [u, v] = H(x - m + (s + 2 * m) * (i + 0.5) / N, y - m + (s + 2 * m) * (j + 0.5) / N);
+      vals[j * N + i] = (u >= 0 && v >= 0 && u < G.w - 1 && v < G.h - 1) ? this.gray(G, u, v) : 255;
+    }
+    // тодруулах: 5–95 хувийн утгаар сунгах
+    const srt = Float32Array.from(vals).sort();
+    const lo = srt[Math.floor(srt.length * 0.05)], hi = srt[Math.floor(srt.length * 0.95)];
+    const k = 255 / Math.max(20, hi - lo), mid = (lo + hi) / 2;
+    for (const bin of [false, true]) {
+      const out = new Uint8ClampedArray(T * T * 4).fill(255);
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const g = vals[j * N + i];
+        const val = bin ? (g < mid ? 0 : 255) : (g - lo) * k;
+        const o = ((j + pad) * T + i + pad) * 4;
+        out[o] = out[o + 1] = out[o + 2] = val;
+      }
+      const r = jsQR(out, T, T, { inversionAttempts: 'dontInvert' });
+      if (r) return r.data;
+    }
+    return null;
+  },
+
 
   /* Нэг зургийг бүрэн боловсруулах */
   process(img, opts = {}) {
@@ -174,37 +187,45 @@ const OMR = {
     this._W = G.w; this._H = G.h;
     const comps = this.findMarkers(G, I);
     if (comps.length < 4) return { ok: false, error: 'Булангийн 4 хар тэмдэг олдсонгүй', G };
-    const quad = this.pickQuad(comps);
-    if (!quad) return { ok: false, error: 'Хуудасны булангууд тодорхойлогдсонгүй', G, comps };
-    // эргэлтүүдийг шалгах: урт тал нь хуудасны өндөр байх ёстой
-    let pts = quad.pts.slice();
-    let start = 0, bestS = Infinity;
-    pts.forEach((p, i) => { if (p.x + p.y < bestS) { bestS = p.x + p.y; start = i; } });
-    pts = [...pts.slice(start), ...pts.slice(0, start)];
+    const quads = this.pickQuad(comps);
+    if (!quads.length) return { ok: false, error: 'Хуудасны булангууд тодорхойлогдсонгүй', G, comps };
     const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-    if (dist(pts[0], pts[1]) > dist(pts[1], pts[2])) pts = [...pts.slice(1), pts[0]];
-    const tries = [pts, [...pts.slice(2), ...pts.slice(0, 2)]];
-    let H = null, qr = null, corners = null;
-    for (const t of tries) {
-      const h = this.homography(SHEET.M, t.map(p => [p.x, p.y]));
-      const d = this.readQrRect(G, h);
-      if (d && parseQr(d)) { H = h; qr = parseQr(d); corners = t; break; }
-    }
-    if (!H) {
-      // Бүтэн зурагнаас QR хайх (нөөц арга)
+    const orient = quad => {
+      let pts = quad.pts.slice(), start = 0, bestS = Infinity;
+      pts.forEach((p, i) => { if (p.x + p.y < bestS) { bestS = p.x + p.y; start = i; } });
+      pts = [...pts.slice(start), ...pts.slice(0, start)];
+      if (dist(pts[0], pts[1]) > dist(pts[1], pts[2])) pts = [...pts.slice(1), pts[0]];
+      return [pts, [...pts.slice(2), ...pts.slice(0, 2)]];
+    };
+    // Эхлээд хамгийн сайн хослол; QR олдохгүй бол бүтэн зургаас QR хайна; дараа нь бусад хослолыг
+    // (A4 дээр 2 хуудас зэрэг харагдах үед) QR-ээр шалгана
+    let H = null, qr = null, corners = null, quad = quads[0];
+    const tryQuad = qd => {
+      for (const t of orient(qd)) {
+        const h = this.homography(SHEET.M, t.map(p => [p.x, p.y]));
+        const d = this.readQrRect(G, h);
+        if (d && parseQr(d)) { H = h; qr = parseQr(d); corners = t; quad = qd; return true; }
+      }
+      return false;
+    };
+    const tries = orient(quads[0]);
+    if (!tryQuad(quads[0])) {
       const c = G.canvas.getContext('2d');
       const im = c.getImageData(0, 0, G.w, G.h);
       const r = jsQR(im.data, G.w, G.h);
       if (r && parseQr(r.data)) {
         const qc = [(r.location.topLeftCorner.x + r.location.bottomRightCorner.x) / 2, (r.location.topLeftCorner.y + r.location.bottomRightCorner.y) / 2];
+        // QR-ийн байрлалд тохирох хослолыг сонгох
         let bd = Infinity;
-        for (const t of tries) {
+        for (const qd of quads) for (const t of orient(qd)) {
           const h = this.homography(SHEET.M, t.map(p => [p.x, p.y]));
           const e = h(SHEET.QR.x + SHEET.QR.s / 2, SHEET.QR.y + SHEET.QR.s / 2);
-          const dd = Math.hypot(e[0] - qc[0], e[1] - qc[1]);
-          if (dd < bd) { bd = dd; H = h; corners = t; }
+          const dd = Math.hypot(e[0] - qc[0], e[1] - qc[1]) + qd.score * 20;
+          if (dd < bd) { bd = dd; H = h; corners = t; quad = qd; }
         }
         qr = parseQr(r.data);
+      } else {
+        for (const qd of quads.slice(1)) if (tryQuad(qd)) break;
       }
     }
     if (!H) return { ok: false, error: 'QR код уншигдсангүй — гэрэлтүүлэг, фокусыг шалгана уу', G, corners: tries[0] };

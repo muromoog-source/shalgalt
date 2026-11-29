@@ -18,63 +18,81 @@ function sheetLayout(questions, exam, mode) {
   const boxes = [];    // гараар бичих нүд {q, letter, x, y, w, h}
   const bubbles = [];  // {q, kind:'mc'|'fill', opt|letter,digit, x,y,r}
   const items = [];    // хэвлэхэд зориулсан бичвэрүүд
-  let col = 0, y = S.COL_Y0, overflow = false;
-  const need = h => {
-    if (y + h > S.COL_Y1) { col++; y = S.COL_Y0; }
-    if (col >= S.COLS.length) { overflow = true; col = S.COLS.length - 1; }
-  };
-  questions.forEach((q, qi) => {
+  const W = S.WRITE, colW = S.COLS[1] - S.COLS[0] - 1;
+  // гараар бичих нүдийг багананд багтах хэмжээгээр томруулах коэффициент
+  const maxLen = Math.max(1, ...questions.filter(q => q.type !== 'mc').flatMap(q => fillGroups(q).map(g => g.length)));
+  const gMax = Math.min(1.3, (colW - W.x0) / ((maxLen - 1) * W.pitch + W.bw));
+
+  // 1) блокууд (өндөр нь f=1 үеийнх)
+  const blocks = questions.map((q, qi) => {
     if (q.type === 'mc') {
       const n = Math.max(2, Math.min(5, (q.options || []).filter(o => String(o).trim() !== '').length || 5));
-      need(S.MC.rowH);
-      const x0 = S.COLS[col], cy = y + S.MC.rowH / 2;
-      items.push({ t: 'num', x: x0, y: cy, text: (qi + 1) + '.' });
-      for (let k = 0; k < n; k++) {
-        bubbles.push({ q: qi, kind: 'mc', opt: k, x: x0 + S.MC.x0 + k * S.MC.pitch, y: cy, r: S.MC.r, label: LETTERS[k] });
-      }
-      y += S.MC.rowH;
-    } else if (write) {
-      const groups = fillGroups(q), W = S.WRITE;
-      const h = W.headH + groups.length * W.rowH + W.gap;
-      need(h);
-      const x0 = S.COLS[col];
-      items.push({ t: 'num', x: x0 - 1.2, y: y + W.headH / 2, text: (qi + 1) + '.', left: true });
-      let yy = y + W.headH, li = 0;
-      groups.forEach((g, gi) => {
-        if (groups.length > 1) items.push({ t: 'glabel', x: x0, y: yy + 2.2 + W.bh / 2, text: (gi + 1) + ')' });
-        for (let j = 0; j < g.length; j++, li++) {
-          const bx = x0 + W.x0 + j * W.pitch, by = yy + 2.2;
-          items.push({ t: 'blet', x: bx, y: yy - 0.1, text: FILL_LETTERS[li] });
-          boxes.push({ q: qi, letter: li, x: bx, y: by, w: W.bw, h: W.bh });
-        }
-        yy += W.rowH;
-      });
-      y += h;
-    } else {
-      const nL = fillLetterCount(q);
-      const groups = fillGroups(q);
-      const h = S.FILL.headH + nL * S.FILL.rowH + S.FILL.gap;
-      need(h);
-      const x0 = S.COLS[col];
-      items.push({ t: 'fillhead', x: x0, y: y + S.FILL.headH / 2, text: (qi + 1) + '.', digitsX: x0 + S.FILL.x0, pitch: S.FILL.pitch });
-      let yy = y + S.FILL.headH, li = 0;
-      groups.forEach((g, gi) => {
-        if (gi > 0) items.push({ t: 'sep', x: x0 + 3, y: yy, w: 37 });
-        for (let j = 0; j < g.length; j++, li++) {
-          const cy = yy + S.FILL.rowH / 2;
-          items.push({ t: 'letter', x: x0, y: cy, text: FILL_LETTERS[li] });
-          for (let d = 0; d < 10; d++) {
-            bubbles.push({ q: qi, kind: 'fill', letter: li, digit: d, x: x0 + S.FILL.x0 + d * S.FILL.pitch, y: cy, r: S.FILL.r, label: String(d) });
-          }
-          yy += S.FILL.rowH;
-        }
-      });
-      y += h;
+      return { h: S.MC.rowH, emit(x0, y, f) {
+        const cy = y + S.MC.rowH * f / 2;
+        items.push({ t: 'num', x: x0, y: cy, text: (qi + 1) + '.' });
+        for (let k = 0; k < n; k++) bubbles.push({ q: qi, kind: 'mc', opt: k, x: x0 + S.MC.x0 + k * S.MC.pitch, y: cy, r: S.MC.r, label: LETTERS[k] });
+      } };
     }
+    const groups = fillGroups(q);
+    if (write) {
+      return { h: W.headH + groups.length * W.rowH + W.gap, emit(x0, y, f, g) {
+        items.push({ t: 'num', x: x0 - 1.2, y: y + W.headH * f / 2, text: (qi + 1) + '.', left: true });
+        let yy = y + W.headH * f, li = 0;
+        groups.forEach((gr, gi) => {
+          const by = yy + 2.2 * g, bh = W.bh * g, bw = W.bw * g;
+          if (groups.length > 1) items.push({ t: 'glabel', x: x0, y: by + bh / 2, text: (gi + 1) + ')' });
+          for (let j = 0; j < gr.length; j++, li++) {
+            const bx = x0 + W.x0 + j * W.pitch * g;
+            items.push({ t: 'blet', x: bx, y: by - 2.1, text: FILL_LETTERS[li] });
+            boxes.push({ q: qi, letter: li, x: bx, y: by, w: bw, h: bh });
+          }
+          yy += W.rowH * f;
+        });
+      } };
+    }
+    const nL = fillLetterCount(q), F = S.FILL;
+    return { h: F.headH + nL * F.rowH + F.gap, emit(x0, y, f) {
+      items.push({ t: 'fillhead', x: x0, y: y + F.headH * f / 2, text: (qi + 1) + '.', digitsX: x0 + F.x0, pitch: F.pitch });
+      let yy = y + F.headH * f, li = 0;
+      groups.forEach((gr, gi) => {
+        if (gi > 0) items.push({ t: 'sep', x: x0 + 3, y: yy, w: 37 });
+        for (let j = 0; j < gr.length; j++, li++) {
+          const cy = yy + F.rowH * f / 2;
+          items.push({ t: 'letter', x: x0, y: cy, text: FILL_LETTERS[li] });
+          for (let d = 0; d < 10; d++) bubbles.push({ q: qi, kind: 'fill', letter: li, digit: d, x: x0 + F.x0 + d * F.pitch, y: cy, r: F.r, label: String(d) });
+          yy += F.rowH * f;
+        }
+      });
+    } };
+  });
+
+  // 2) баганад тэнцүү хуваах (хамгийн бага өндөр T-г хоёртын хайлтаар)
+  const nC = S.COLS.length, avail = S.COL_Y1 - S.COL_Y0;
+  const assign = T => {
+    const cols = [[]], hs = [0];
+    for (const b of blocks) {
+      if (hs[hs.length - 1] + b.h > T + 1e-6 && cols[cols.length - 1].length) { cols.push([]); hs.push(0); }
+      cols[cols.length - 1].push(b); hs[hs.length - 1] += b.h;
+    }
+    return { cols, hs };
+  };
+  const total = blocks.reduce((a, b) => a + b.h, 0);
+  let lo = Math.max(0, ...blocks.map(b => b.h)), hi = Math.max(lo, total);
+  for (let it = 0; it < 40; it++) { const mid = (lo + hi) / 2; if (assign(mid).cols.length <= nC) hi = mid; else lo = mid; }
+  const A = assign(hi);
+  const maxH = Math.max(1, ...A.hs);
+  const overflow = A.cols.length > nC || maxH > avail + 1e-6;
+  // 3) сул зайг тэгш хуваарилах: мөр хоорондын зайг томруулна
+  const f = overflow ? 1 : Math.min(1.75, avail / maxH);
+  const g = Math.max(1, Math.min(f, gMax));
+  A.cols.forEach((col, ci) => {
+    let y = S.COL_Y0;
+    const x0 = S.COLS[Math.min(ci, nC - 1)];
+    for (const b of col) { b.emit(x0, y, f, g); y += b.h * f; }
   });
   const C = S.CODE;
   const codeBoxes = Array.from({ length: C.n }, (_, i) => ({ q: -1, letter: i, x: C.x + i * C.pitch, y: C.y, w: C.w, h: C.h }));
-  return { bubbles, boxes, codeBoxes, items, overflow };
+  return { bubbles, boxes, codeBoxes, items, overflow, scale: f };
 }
 
 function qrSvg(text, sizeMm) {
@@ -135,7 +153,7 @@ function renderSheet(exam, vi, student, opts = {}) {
     h += `<div class="bub ${b.kind}${filled ? ' key' : ''}" style="left:${mm(b.x - b.r)};top:${mm(b.y - b.r)};width:${mm(d)};height:${mm(d)}">${b.kind === 'mc' ? b.label : ''}</div>`;
   }
   const digits = q => q.answer.replace(/[^0-9]/g, '');
-  for (const b of L.boxes) h += `<div class="wbox" style="left:${mm(b.x)};top:${mm(b.y)};width:${mm(b.w)};height:${mm(b.h)}">${opts.key ? digits(qs[b.q])[b.letter] : ''}</div>`;
+  for (const b of L.boxes) h += `<div class="wbox" style="left:${mm(b.x)};top:${mm(b.y)};width:${mm(b.w)};height:${mm(b.h)};line-height:${mm(b.h)}">${opts.key ? digits(qs[b.q])[b.letter] : ''}</div>`;
   h += `<div class="sh-foot" style="left:18mm;top:203mm;width:112mm">${esc(exam.id)} · хувилбар ${vi + 1} · ${qs.length} даалгавар${L.overflow ? ' · <b style="color:red">БАГТААГҮЙ!</b>' : ''}</div>`;
   h += `</div>`;
   return h;

@@ -42,38 +42,50 @@ const App = {
 
 const Pages = {};
 
+/* Хуудасны толгой: гарчиг + товч тайлбар + үйлдлүүд */
+function pageHead(title, desc, actions = '') {
+  return `<div class="page-head"><div class="ph-t"><h1>${title}</h1>${desc ? `<p>${desc}</p>` : ''}</div>${actions ? `<div class="ph-a">${actions}</div>` : ''}</div>`;
+}
+
 /* ============================================================ НҮҮР */
 Pages.home = v => {
   const d = DB.data;
+  const nCls = DB.classes().length, nRes = d.results.length;
+  const steps = [
+    ['students', 'Сурагчдаа оруулах', 'Excel файлаар (хуудас бүр = анги). Сурагч бүрт 4 оронтой код автоматаар олгоно.', d.students.length > 0],
+    ['exams', 'Шалгалтаа бэлдэх', 'Бэлэн 4 хувилбартай физикийн шалгалт эсвэл сангаас өөрөө бүрдүүлнэ.', d.exams.length > 0],
+    ['print', 'Хэвлэх', 'Материал ба QR кодтой хариултын хуудас. A4 дээр 2-оор хэвлэнэ.', false],
+    ['scan', 'Утсаар уншуулах', 'Камераар хуудсыг харуулахад автоматаар дүгнэнэ.', nRes > 0],
+    ['analysis', 'Анализ харах', 'Анги, даалгавар, сэдэв бүрээр нарийвчилсан тайлан.', false]
+  ];
   v.innerHTML = `
-  <h1>Шалгалтын систем</h1>
-  <div class="grid-stats">
-    <div class="stat"><b>${d.students.length}</b><span>Сурагч (${DB.classes().length} анги)</span></div>
-    <div class="stat"><b>${d.questions.length}</b><span>Асуулт сан дахь</span></div>
-    <div class="stat"><b>${d.exams.length}</b><span>Шалгалт</span></div>
-    <div class="stat"><b>${d.results.length}</b><span>Уншуулсан хуудас</span></div>
+  <div class="hero">
+    <div class="grow"><h1>Шалгалтын систем</h1><p>Хэвлэх → утсаар уншуулах → анализ. Бүх ажил энэ нэг сайтад.</p></div>
+    <button class="btn light lg" data-go="print">🖨 Хэвлэх</button>
+    <button class="btn ghost lg" data-go="scan">📷 Уншуулах</button>
   </div>
-  <h2>Ажлын дараалал</h2>
-  <div class="steps">
-    <div class="step" data-go="students"><b>Сурагчдаа оруулах</b><span class="mut">Excel файлаар (хуудас бүр = анги). Сурагч бүрт нууц код автоматаар үүснэ.</span></div>
-    <div class="step" data-go="bank"><b>Асуултын сан</b><span class="mut">Физик 10, 11-р ангийн бэлэн ${d.questions.length} асуулт байна. Excel-ээр нэмж болно.</span></div>
-    <div class="step" data-go="exams"><b>Шалгалт бэлдэх</b><span class="mut">4 хувилбартай бэлэн шалгалт эсвэл сангаас өөрөө бүрдүүлнэ.</span></div>
-    <div class="step" data-go="print"><b>A5 хэвлэх</b><span class="mut">Материал + доор нь QR кодтой хариултын хуудас автоматаар үүснэ.</span></div>
-    <div class="step" data-go="scan"><b>Утсаар уншуулах</b><span class="mut">Утасны камераар хуудсыг харуулахад автоматаар дүгнэнэ.</span></div>
-    <div class="step" data-go="analysis"><b>Анализ</b><span class="mut">Анги, даалгавар, сэдэв, хувилбар бүрийн нарийвчилсан анализ, Excel тайлан.</span></div>
+  <div class="grid-stats" style="margin-bottom:16px">
+    <div class="stat"><b>${d.students.length}</b><span>сурагч · ${nCls} анги</span></div>
+    <div class="stat"><b>${d.questions.length}</b><span>асуулт санд</span></div>
+    <div class="stat"><b>${d.exams.length}</b><span>шалгалт</span></div>
+    <div class="stat"><b>${nRes}</b><span>уншуулсан хуудас</span></div>
   </div>
-  <h2>Утсаар уншуулах заавар</h2>
-  <div class="card small">
-    <ol style="margin:0;padding-left:18px;line-height:1.7">
-      <li>Энэ сайтыг утсан дээрээ нээнэ (доорх QR-ыг утсаараа уншуулна).</li>
-      <li>Өөрийн бүрдүүлсэн шалгалт, сурагчдын жагсаалт утсанд байхгүй бол: <b>Тохиргоо → Нөөц файл татах</b> (компьютер) → <b>Нөөц файл оруулах</b> (утас). Бэлэн физикийн шалгалтууд бүх төхөөрөмжид шууд ажиллана.</li>
-      <li><b>Уншуулах → Камер асаах</b>. Хуудсыг тэгш газар тавьж, 4 хар тэмдэг бүгд харагдахаар барина.</li>
-      <li>Дүгнэлтийг шалгаад <b>Хадгалах</b>. Дараа нь утаснаас нөөц файл татаж компьютерт оруулбал үр дүн нэгтгэгдэнэ.</li>
-    </ol>
-    <div class="row" style="margin-top:10px"><div id="siteQr" style="width:110px"></div><div class="mut">${esc(location.href.split('#')[0])}</div></div>
+  <div class="two">
+    <div><h3>Ажлын дараалал</h3>
+      <div class="flow">${steps.map(([p, t, dsc, done], i) => `<div class="flow-i ${done ? 'done' : ''}" data-go="${p}"><span class="n">${done ? '✓' : i + 1}</span><div><b>${t}</b><span>${dsc}</span></div></div>`).join('')}</div>
+    </div>
+    <div class="card" style="margin:0"><h3>📱 Утсаар уншуулах</h3>
+      <ol class="small" style="margin:0 0 10px;padding-left:18px;line-height:1.65">
+        <li>Доорх QR-ыг утсаараа уншуулж сайтыг нээнэ.</li>
+        <li><b>Тохиргоо → Supabase</b>-д нэвтэрвэл өгөгдөл автоматаар нэгдэнэ.</li>
+        <li><b>Уншуулах → Камер</b>: 4 хар тэмдэг бүгд харагдахаар барина.</li>
+        <li>Шалгаад <b>Хадгалах</b> дарна.</li>
+      </ol>
+      <div class="row"><div id="siteQr" style="width:96px"></div><div class="mut small" style="word-break:break-all;flex:1">${esc(location.href.split('#')[0])}</div></div>
+    </div>
   </div>`;
-  $$('.step', v).forEach(s => s.onclick = () => App.go(s.dataset.go));
-  try { $('#siteQr').innerHTML = qrSvg(location.href.split('#')[0], 28).replace(/mm/g, 'mm'); } catch (e) {}
+  $$('[data-go]', v).forEach(s => s.onclick = () => App.go(s.dataset.go));
+  try { $('#siteQr').innerHTML = qrSvg(location.href.split('#')[0], 25); } catch (e) {}
 };
 
 /* ============================================================ СУРАГЧИД */
@@ -83,18 +95,15 @@ Pages.students = v => {
   const cur = st.cls && classes.includes(st.cls) ? st.cls : '';
   const list = DB.data.students.filter(s => !cur || s.cls === cur).sort((a, b) => byClass(a.cls, b.cls) || byName(a, b));
   v.innerHTML = `
-  <h1>Сурагчид</h1>
-  <div class="card">
-    <div class="row">
+  ${pageHead('Сурагчид', `${DB.data.students.length} сурагч · ${classes.length} анги`, `
       <label class="btn pri">📥 Excel оруулах<input type="file" id="stFile" accept=".xls,.xlsx,.csv" hidden></label>
-      <a class="btn" href="templates/suragchid_zagvar.xlsx" download>Загвар татах</a>
-      <button class="btn" id="stExport">📤 Excel гаргах (кодтой)</button>
-      <button class="btn" id="stAdd">+ Сурагч нэмэх</button>
-      <div class="grow"></div>
-      <select id="stCls">${App.classOptions(cur, 'Бүх анги')}</select>
-    </div>
-    <p class="mut" style="margin:10px 0 0">Excel: хуудас бүрийн нэр = ангийн нэр (жишээ: <b>10А</b>), баганууд <b>Овог, Нэр</b> (заавал биш: <b>Код</b>, <b>Анги</b>).
-    Код байхгүй (эсвэл 4 оронтой тоо биш) бол давтагдашгүй <b>4 оронтой тоон</b> код (1000–9999) автоматаар олгоно. Хариултын хуудсанд зөвхөн код гарч, нэр нууц хадгалагдана. Хоосон хуудсан дээр сурагч кодоо 4 нүдэнд гараар бичнэ.</p>
+      <button class="btn" id="stAdd">+ Нэмэх</button>
+      <button class="btn" id="stExport">📤 Excel гаргах</button>
+      <a class="btn" href="templates/suragchid_zagvar.xlsx" download>Загвар</a>`)}
+  <div class="card">
+    <div class="row"><select id="stCls">${App.classOptions(cur, 'Бүх анги')}</select>
+    <p class="mut" style="margin:0;flex:1;min-width:260px">Excel: хуудас бүрийн нэр = ангийн нэр (жишээ: <b>10А</b>), баганууд <b>Овог, Нэр</b> (заавал биш: <b>Код</b>, <b>Анги</b>).
+    Код байхгүй (эсвэл 4 оронтой тоо биш) бол давтагдашгүй <b>4 оронтой тоон</b> код (1000–9999) автоматаар олгоно. Хариултын хуудсанд зөвхөн код гарч, нэр нууц хадгалагдана. Хоосон хуудсан дээр сурагч кодоо 4 нүдэнд гараар бичнэ.</p></div>
   </div>
   ${(() => { const bad = DB.data.students.filter(s => !DB.isCode(s.code)).length; return bad ? `<div class="note" style="margin-bottom:12px">${bad} сурагч хуучин (4 оронтой тоо биш) кодтой байна. <button class="btn sm pri" id="stConv">Бүгдийг 4 оронтой тоон код болгох</button></div>` : ''; })()}
   ${cur ? `<div class="row" style="margin-bottom:10px">
@@ -221,15 +230,13 @@ Pages.bank = v => {
     (!st.text || (q.text + ' ' + q.options.join(' ') + ' ' + q.id).toLowerCase().includes(st.text.toLowerCase())));
   const grades = [...new Set(all.map(q => q.grade))].filter(Boolean).sort((a, b) => a - b);
   v.innerHTML = `
-  <h1>Асуултын сан <span class="mut">(${all.length})</span></h1>
+  ${pageHead('Асуултын сан', `${all.length} асуулт · шүүлтүүрт ${list.length}`, `
+      <button class="btn pri" id="qAdd">+ Асуулт нэмэх</button>
+      <label class="btn">📥 Excel оруулах<input type="file" id="qFile" accept=".xls,.xlsx" hidden></label>
+      <button class="btn" id="qExport">📤 Excel гаргах</button>
+      <a class="btn" href="templates/asuult_zagvar.xlsx" download>Загвар</a>`)}
   <div class="card">
-    <div class="row">
-      <label class="btn pri">📥 Excel оруулах<input type="file" id="qFile" accept=".xls,.xlsx" hidden></label>
-      <a class="btn" href="templates/asuult_zagvar.xlsx" download>Загвар татах</a>
-      <button class="btn" id="qExport">📤 Excel гаргах (${list.length})</button>
-      <button class="btn" id="qAdd">+ Асуулт нэмэх</button>
-    </div>
-    <div class="row" style="margin-top:10px">
+    <div class="filters">
       <select id="fG"><option value="">Бүх анги</option>${grades.map(g => `<option ${g == st.grade ? 'selected' : ''} value="${g}">${g}-р анги</option>`).join('')}</select>
       <select id="fT"><option value="">Бүх сэдэв</option>${DB.topics(st.grade).map(t => `<option ${t === st.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <select id="fY"><option value="">Бүх төрөл</option><option value="mc" ${st.type === 'mc' ? 'selected' : ''}>Сонгох</option><option value="fill" ${st.type === 'fill' ? 'selected' : ''}>Нөхөх</option></select>
@@ -237,7 +244,7 @@ Pages.bank = v => {
     </div>
   </div>
   <div id="qList">${list.slice(0, st.limit).map(q => `<div class="qcard" data-id="${esc(q.id)}">${qPreview(q)}
-    <div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm" data-a="edit">Засах</button><button class="btn sm bad" data-a="del">Устгах</button></div></div>`).join('') || '<div class="card empty">Асуулт олдсонгүй</div>'}</div>
+    <div class="qc-act"><button class="btn sm" data-a="edit">Засах</button><button class="btn sm bad" data-a="del">Устгах</button></div></div>`).join('') || '<div class="card empty">Асуулт олдсонгүй</div>'}</div>
   ${list.length > st.limit ? `<div class="row" style="justify-content:center"><button class="btn" id="qMore">Цааш харах (${list.length - st.limit})</button></div>` : ''}`;
   $('#fG').onchange = e => { st.grade = e.target.value; st.topic = ''; App.refresh(); };
   $('#fT').onchange = e => { st.topic = e.target.value; App.refresh(); };
@@ -364,8 +371,7 @@ function editQuestion(q, onSave) {
 /* ============================================================ ШАЛГАЛТ */
 Pages.exams = (v, arg) => {
   if (arg) return examEditor(v, arg);
-  v.innerHTML = `<h1>Шалгалтууд</h1>
-  <div class="row" style="margin-bottom:12px"><button class="btn pri" id="exNew">+ Шинэ шалгалт</button></div>
+  v.innerHTML = pageHead('Шалгалтууд', 'Шалгалт бүр олон хувилбартай. Засах, хэвлэх, уншуулах, анализ — бүгд эндээс.', '<button class="btn pri" id="exNew">+ Шинэ шалгалт</button>') + `
   ${DB.data.exams.map(e => {
     const qs = DB.variantQuestions(e, 0);
     const max = qs.reduce((a, q) => a + +q.points, 0);
@@ -536,51 +542,69 @@ function autoBuild(e) {
 }
 
 /* ============================================================ ХЭВЛЭХ */
+const PRINT_MODES = [
+  ['blank', '🧾', 'Хоосон хариултын хуудас', 'Хувилж олшруулна. Сурагч кодоо 4 нүдэнд гараар бичнэ.'],
+  ['variant', '📄', 'Шалгалтын материал', 'Хувилбар бүрийн асуултууд (+ хүсвэл хариултын хуудас).'],
+  ['class', '👥', 'Ангийн бүтэн багц', 'Сурагч бүрт материал + кодтой хариултын хуудас.'],
+  ['sheets', '🏷', 'Ангийн хариултын хуудас', 'Сурагч бүрийн код хэвлэгдсэн хуудас.'],
+  ['key', '🔑', 'Зөв хариултын түлхүүр', 'Хувилбар бүрийн хариулт, будсан загвар.'],
+  ['codes', '🔢', 'Кодын жагсаалт', 'Нэр ↔ код, тасдаж сурагчдад тараана.']
+];
+
 Pages.print = v => {
-  const st = App.state.print = Object.assign({ exam: DB.data.exams[0] && DB.data.exams[0].id, mode: 'variant', cls: DB.classes()[0] || '', vars: null, assign: 'cycle', copies: 1, material: true, names: DB.data.settings.printNames }, App.state.print || {});
+  const st = App.state.print = Object.assign({ exam: DB.data.exams[0] && DB.data.exams[0].id, mode: 'blank', cls: DB.classes()[0] || '', vars: null, assign: 'cycle', copies: 10, withSheet: true, names: DB.data.settings.printNames, paper: 'a4x2' }, App.state.print || {});
   const e = DB.exam(st.exam);
   if (e && (!st.vars || st.vars.length !== e.variants.length)) st.vars = e.variants.map(() => true);
-  v.innerHTML = `<h1>Хэвлэх (A5)</h1>
-  <div class="card">
-    <div class="row"><label class="f grow">Шалгалт<select id="prE">${App.examOptions(st.exam)}</select></label>
-      <label class="f">Анги<select id="prC">${App.classOptions(st.cls, '— анги —')}</select></label></div>
-    <div class="row" style="margin-top:12px;gap:16px">
-      ${[['variant', 'Хувилбар бүрээр (материал + хоосон хариултын хуудас)'], ['class', 'Ангиар: сурагч бүрт материал + кодтой хариултын хуудас'],
-         ['sheets', 'Ангиар: зөвхөн кодтой хариултын хуудас'], ['key', 'Зөв хариултын түлхүүр'], ['codes', 'Сурагчдын кодын жагсаалт']]
-        .map(([k, t]) => `<label class="chk"><input type="radio" name="prM" value="${k}" ${st.mode === k ? 'checked' : ''}> ${t}</label>`).join('')}
+  const qs0 = e ? DB.variantQuestions(e, 0) : [];
+  v.innerHTML = pageHead('Хэвлэх', 'Шалгалтаа сонгоод юу хэвлэхээ заана. Бүх хуудас A5 хэмжээтэй — A4 цаасан дээр 2-оор нь хэвлэж, дундуур нь хайчилна.') + `
+  <div class="print-layout">
+    <div class="card step"><div class="step-h"><span class="num">1</span>Шалгалт</div>
+      <select id="prE" class="w100">${App.examOptions(st.exam)}</select>
+      ${e ? `<div class="chips"><span class="chip">${e.variants.length} хувилбар</span><span class="chip">${qs0.length} даалгавар</span><span class="chip">${e.duration || 40} мин</span><span class="chip">${isWriteMode(e) ? 'нөхөхийг бичнэ' : 'нөхөхийг буддаг'}</span></div>` : ''}
     </div>
-    <div class="row" style="margin-top:12px" id="prOpts"></div>
-    <div class="row" style="margin-top:14px"><button class="btn pri lg" id="prGo">🖨 Хэвлэх</button><button class="btn lg" id="prPrev">👁 Урьдчилан харах</button>
-      <span class="mut" id="prInfo"></span></div>
-    <p class="note info" style="margin-bottom:0">Хэвлэх цонхонд: <b>Цаасны хэмжээ — A5</b>, <b>Margins — None (Байхгүй)</b>, <b>Scale — 100%</b>, <b>Background graphics</b> асаалттай.
-    A4 цаасан дээр 2 A5 хэвлэх бол принтерийн "Pages per sheet: 2" тохиргоог ашиглана. Хуудсыг багасгаж хэвлэсэн ч уншуулахад асуудалгүй.</p>
+    <div class="card step"><div class="step-h"><span class="num">2</span>Юу хэвлэх вэ?</div>
+      <div class="tiles">${PRINT_MODES.map(([k, ic, t, d]) => `<button class="tile ${st.mode === k ? 'on' : ''}" data-m="${k}"><span class="ic">${ic}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+    </div>
+    <div class="card step"><div class="step-h"><span class="num">3</span>Тохиргоо</div>
+      <div id="prOpts" class="opts"></div>
+      ${st.mode !== 'codes' ? `<div class="f"><span>Цаас</span><div class="seg" id="prPaper"><button data-p="a4x2" class="${st.paper === 'a4x2' ? 'on' : ''}">A4 дээр 2 хуудас</button><button data-p="a5" class="${st.paper === 'a5' ? 'on' : ''}">A5 цаас</button></div></div>` : ''}
+    </div>
+  </div>
+  <div class="actionbar">
+    <button class="btn pri lg" id="prGo">🖨 Хэвлэх</button><button class="btn lg" id="prPrev">👁 Урьдчилан харах</button>
+    <span class="mut" id="prInfo"></span>
+    <span class="hint">Хэвлэх цонхонд: <b>Margins — None</b>, <b>Scale — 100%</b>, <b>Background graphics ✓</b></span>
   </div>`;
   const opts = () => {
-    const o = $('#prOpts'), ex = DB.exam(st.exam);
+    const ex = DB.exam(st.exam);
+    const varChecks = ex ? `<div class="f"><span>Хувилбар</span><div class="row tight">${ex.variants.map((_, i) => `<label class="pill"><input type="checkbox" data-vi="${i}" ${st.vars[i] ? 'checked' : ''}> ${i + 1}</label>`).join('')}</div></div>` : '';
+    const clsSel = `<label class="f">Анги<select id="prC">${App.classOptions(st.cls, '— анги сонгох —')}</select></label>`;
     let h = '';
-    if (ex && (st.mode === 'variant' || st.mode === 'key')) h += ex.variants.map((_, i) => `<label class="chk"><input type="checkbox" data-vi="${i}" ${st.vars[i] ? 'checked' : ''}> Хувилбар ${i + 1}</label>`).join('');
-    if (st.mode === 'variant') h += `<label class="f">Хариултын хуудас (хувилбар бүрт)<input type="number" id="prCp" min="0" value="${st.copies}" style="width:80px"></label>
-      <label class="chk"><input type="checkbox" id="prMat" ${st.material ? 'checked' : ''}> Материал хэвлэх</label>`;
-    if (st.mode === 'class' || st.mode === 'sheets') h += `<label class="f">Хувилбар хуваарилах<select id="prA"><option value="cycle">Дарааллаар (1,2,3,4,1,…)</option>
-      ${ex ? ex.variants.map((_, i) => `<option value="${i}" ${st.assign == i ? 'selected' : ''}>Бүгдэд хувилбар ${i + 1}</option>`).join('') : ''}</select></label>
-      <label class="chk"><input type="checkbox" id="prNm" ${st.names ? 'checked' : ''}> Хариултын хуудсанд нэр хэвлэх</label>`;
-    o.innerHTML = h;
+    if (st.mode === 'blank') h = varChecks + `<label class="f">Хувилбар бүрээс хэдэн хуудас<input type="number" id="prCp" min="1" value="${st.copies}" style="width:90px"></label>`;
+    if (st.mode === 'variant') h = varChecks + `<label class="pill big"><input type="checkbox" id="prWs" ${st.withSheet ? 'checked' : ''}> Материалын ард хариултын хуудас</label>`;
+    if (st.mode === 'class' || st.mode === 'sheets') h = clsSel + `<label class="f">Хувилбар хуваарилах<select id="prA"><option value="cycle">Ээлжлэн (1, 2, 3, 4, 1, …)</option>
+      ${ex ? ex.variants.map((_, i) => `<option value="${i}">Бүгдэд хувилбар ${i + 1}</option>`).join('') : ''}</select></label>
+      <label class="pill big"><input type="checkbox" id="prNm" ${st.names ? 'checked' : ''}> Нэр хэвлэх</label>`;
+    if (st.mode === 'key') h = varChecks;
+    if (st.mode === 'codes') h = clsSel;
+    $('#prOpts').innerHTML = h;
     if ($('#prA')) $('#prA').value = st.assign;
   };
   opts();
   $('#prE').onchange = ev => { st.exam = ev.target.value; st.vars = null; App.refresh(); };
-  $('#prC').onchange = ev => st.cls = ev.target.value;
+  $('.tiles').onclick = ev => { const b = ev.target.closest('.tile'); if (!b) return; st.mode = b.dataset.m; App.refresh(); };
+  if ($('#prPaper')) $('#prPaper').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; st.paper = b.dataset.p; $$('#prPaper button').forEach(x => x.classList.toggle('on', x === b)); };
   v.addEventListener('change', ev => {
     const t = ev.target;
-    if (t.name === 'prM') { st.mode = t.value; opts(); }
     if (t.dataset.vi) st.vars[+t.dataset.vi] = t.checked;
-    if (t.id === 'prCp') st.copies = Math.max(0, +t.value || 0);
-    if (t.id === 'prMat') st.material = t.checked;
+    if (t.id === 'prCp') st.copies = Math.max(1, +t.value || 1);
+    if (t.id === 'prWs') st.withSheet = t.checked;
     if (t.id === 'prA') st.assign = t.value;
     if (t.id === 'prNm') st.names = t.checked;
+    if (t.id === 'prC') st.cls = t.value;
   });
   $('#prPrev').onclick = () => buildPrint(st);
-  $('#prGo').onclick = async () => { if (await buildPrint(st)) { App.setPageSize('A5 portrait'); setTimeout(() => window.print(), 300); } };
+  $('#prGo').onclick = async () => { if (await buildPrint(st)) { App.setPageSize(st.paper === 'a4x2' && st.mode !== 'codes' ? 'A4 landscape' : 'A5 portrait'); setTimeout(() => window.print(), 300); } };
 };
 
 async function buildPrint(st) {
@@ -593,10 +617,13 @@ async function buildPrint(st) {
   if (e) await preloadImages(e.variants.flat().map(id => (DB.q(id) || {}).image));
   const vlist = e ? e.variants.map((_, i) => i).filter(i => st.vars ? st.vars[i] : true) : [];
   let pages = 0;
-  if (st.mode === 'variant') {
+  if (st.mode === 'blank') {
+    if (!vlist.length) { toast('Хувилбар сонгоно уу', 'warn'); return false; }
+    for (const vi of vlist) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
+  } else if (st.mode === 'variant') {
     for (const vi of vlist) {
-      if (st.material) pages += appendMaterial(root, e, vi, null);
-      for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
+      pages += appendMaterial(root, e, vi, null);
+      if (st.withSheet) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
     }
   } else if (st.mode === 'class' || st.mode === 'sheets') {
     studs.forEach((s, i) => {
@@ -622,8 +649,19 @@ async function buildPrint(st) {
       pages++;
     }
   }
-  $('#prInfo').textContent = `${pages} хуудас (A5)`;
   if (!pages) { toast('Хэвлэх зүйл алга', 'warn'); return false; }
+  if (st.paper === 'a4x2' && st.mode !== 'codes') {   // 2 A5-ийг нэг A4 (хэвтээ) дээр
+    const all = [...root.children];
+    root.textContent = '';
+    for (let i = 0; i < all.length; i += 2) {
+      const w = document.createElement('div');
+      w.className = 'a4x2';
+      w.appendChild(all[i]);
+      if (all[i + 1]) w.appendChild(all[i + 1]);
+      root.appendChild(w);
+    }
+    $('#prInfo').textContent = `${pages} A5 хуудас → ${Math.ceil(pages / 2)} A4 цаас`;
+  } else $('#prInfo').textContent = `${pages} A5 хуудас`;
   root.scrollIntoView({ behavior: 'smooth' });
   return true;
 }
@@ -676,13 +714,13 @@ function beep() {
 }
 
 Pages.scan = v => {
-  v.innerHTML = `<h1>Хариултын хуудас уншуулах</h1>
+  v.innerHTML = pageHead('Уншуулах', 'Хариултын хуудсыг камерт харуулахад шалгалт, хувилбар, сурагчийг QR болон кодоор таньж автоматаар дүгнэнэ.') + `
   <div class="scan-wrap">
     <div>
-      <div class="row" style="margin-bottom:10px">
-        <button class="btn pri" id="camOn">📷 Камер асаах</button>
-        <label class="btn">🖼 Зураг оруулах<input type="file" id="imgIn" accept="image/*" multiple hidden></label>
-        <button class="btn" id="manual">⌨ Гараар оруулах</button>
+      <div class="scan-actions">
+        <button class="btn pri" id="camOn"><span>📷</span>Камер асаах</button>
+        <label class="btn"><span>🖼</span>Зураг оруулах<input type="file" id="imgIn" accept="image/*" multiple hidden></label>
+        <button class="btn" id="manual"><span>⌨</span>Гараар оруулах</button>
       </div>
       <div class="cam" id="camBox" style="display:none"><video id="vid" playsinline muted></video><div class="guide"></div><div class="st" id="camSt">Хуудсыг хүрээнд багтаана уу</div></div>
       <p class="mut small">Зөвлөмж: хуудсыг гэрэлтэй, тэгш газар тавьж, утсыг хуудастай параллель барина. 4 булангийн хар тэмдэг заавал харагдана. Сүүдэр, гялбаанаас зайлсхийнэ.</p>
@@ -691,9 +729,9 @@ Pages.scan = v => {
   </div>
   <h2>Сүүлд уншуулсан</h2><div id="recent"></div>`;
   $('#camOn').onclick = async () => {
-    if (Scanner.stream) { Scanner.stop(); $('#camBox').style.display = 'none'; $('#camOn').textContent = '📷 Камер асаах'; return; }
+    if (Scanner.stream) { Scanner.stop(); $('#camBox').style.display = 'none'; $('#camOn').innerHTML = '<span>📷</span>Камер асаах'; return; }
     $('#camBox').style.display = '';
-    if (await Scanner.start()) $('#camOn').textContent = '⏹ Камер унтраах'; else $('#camBox').style.display = 'none';
+    if (await Scanner.start()) $('#camOn').innerHTML = '<span>⏹</span>Камер унтраах'; else $('#camBox').style.display = 'none';
   };
   $('#imgIn').onchange = async ev => {
     const files = [...ev.target.files]; ev.target.value = '';
@@ -840,7 +878,7 @@ Pages.analysis = v => {
   const classes = [...new Set(all.map(x => x.cls))].sort(byClass);
   const rows = all.filter(x => !st.cls || x.cls === st.cls);
   const S = ANA.summary(rows);
-  v.innerHTML = `<h1>Анализ</h1>
+  v.innerHTML = pageHead('Анализ', 'Анги, хувилбар, даалгавар, сэдэв бүрийн гүйцэтгэл. Excel тайлан татаж эсвэл хэвлэж болно.') + `
   <div class="card no-print"><div class="row">
     <label class="f grow">Шалгалт<select id="anE">${App.examOptions(st.exam)}</select></label>
     <label class="f">Анги<select id="anC"><option value="">Бүх анги (${all.length})</option>${classes.map(c => `<option ${c === st.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
@@ -964,7 +1002,7 @@ function exportAnalysis(e, all, classes) {
 Pages.settings = v => {
   const S = DB.data.settings;
   const size = new Blob([localStorage.getItem(DB_KEY) || '']).size;
-  v.innerHTML = `<h1>Тохиргоо</h1>
+  v.innerHTML = pageHead('Тохиргоо', 'Сургуулийн мэдээлэл, Supabase синк, нөөцлөлт.') + `
   <div class="card"><h3>Ерөнхий</h3><div class="row">
     <label class="f grow">Сургуулийн нэр (хуудсан дээр хэвлэгдэнэ)<input type="text" id="sS" value="${esc(S.school)}"></label>
     <label class="f grow">Багш<input type="text" id="sT" value="${esc(S.teacher)}"></label></div>
