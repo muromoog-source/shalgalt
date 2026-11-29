@@ -1,0 +1,185 @@
+/* Хариултын хуудасны (OMR) байршил ба хэвлэх загвар.
+   Бүх хэмжээ мм-ээр. Хэвлэх болон уншуулах хоёр яг ижил байршлыг ашиглана. */
+const SHEET = {
+  W: 148, H: 210,                    // A5
+  MARK: 6,                           // булангийн тэмдэгт дөрвөлжин
+  M: [[11, 11], [137, 11], [137, 199], [11, 199]], // TL, TR, BR, BL төвүүд
+  QR: { x: 104, y: 15, s: 24 },
+  COLS: [13, 54.5, 96], COL_Y0: 52, COL_Y1: 194,
+  MC: { rowH: 5.2, x0: 9.5, pitch: 6.2, r: 1.8 },
+  FILL: { headH: 5.2, rowH: 4.3, x0: 6.6, pitch: 3.65, r: 1.55, gap: 1.6 }
+};
+
+function sheetLayout(questions) {
+  const S = SHEET;
+  const bubbles = [];  // {q, kind:'mc'|'fill', opt|letter,digit, x,y,r}
+  const items = [];    // хэвлэхэд зориулсан бичвэрүүд
+  let col = 0, y = S.COL_Y0, overflow = false;
+  const need = h => {
+    if (y + h > S.COL_Y1) { col++; y = S.COL_Y0; }
+    if (col >= S.COLS.length) { overflow = true; col = S.COLS.length - 1; }
+  };
+  questions.forEach((q, qi) => {
+    if (q.type === 'mc') {
+      const n = Math.max(2, Math.min(5, (q.options || []).filter(o => String(o).trim() !== '').length || 5));
+      need(S.MC.rowH);
+      const x0 = S.COLS[col], cy = y + S.MC.rowH / 2;
+      items.push({ t: 'num', x: x0, y: cy, text: (qi + 1) + '.' });
+      for (let k = 0; k < n; k++) {
+        bubbles.push({ q: qi, kind: 'mc', opt: k, x: x0 + S.MC.x0 + k * S.MC.pitch, y: cy, r: S.MC.r, label: LETTERS[k] });
+      }
+      y += S.MC.rowH;
+    } else {
+      const nL = fillLetterCount(q);
+      const groups = fillGroups(q);
+      const h = S.FILL.headH + nL * S.FILL.rowH + S.FILL.gap;
+      need(h);
+      const x0 = S.COLS[col];
+      items.push({ t: 'fillhead', x: x0, y: y + S.FILL.headH / 2, text: (qi + 1) + '.', digitsX: x0 + S.FILL.x0, pitch: S.FILL.pitch });
+      let yy = y + S.FILL.headH, li = 0;
+      groups.forEach((g, gi) => {
+        if (gi > 0) items.push({ t: 'sep', x: x0 + 3, y: yy, w: 37 });
+        for (let j = 0; j < g.length; j++, li++) {
+          const cy = yy + S.FILL.rowH / 2;
+          items.push({ t: 'letter', x: x0, y: cy, text: FILL_LETTERS[li] });
+          for (let d = 0; d < 10; d++) {
+            bubbles.push({ q: qi, kind: 'fill', letter: li, digit: d, x: x0 + S.FILL.x0 + d * S.FILL.pitch, y: cy, r: S.FILL.r, label: String(d) });
+          }
+          yy += S.FILL.rowH;
+        }
+      });
+      y += h;
+    }
+  });
+  return { bubbles, items, overflow };
+}
+
+function qrSvg(text, sizeMm) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  let path = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) path += `M${c},${r}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" style="width:${sizeMm}mm;height:${sizeMm}mm"><path d="${path}" fill="#000"/></svg>`;
+}
+
+function qrText(examId, variant, code) { return `SG1|${examId}|${variant}|${code || ''}`; }
+function parseQr(t) {
+  const p = String(t || '').split('|');
+  if (p[0] !== 'SG1' || p.length < 4) return null;
+  return { examId: p[1], variant: +p[2], code: p[3] || '' };
+}
+
+/* Хариултын хуудасны HTML (нэг A5 хуудас) */
+function renderSheet(exam, vi, student, opts = {}) {
+  const S = SHEET;
+  const qs = DB.variantQuestions(exam, vi);
+  const L = sheetLayout(qs);
+  const mm = v => v.toFixed(2) + 'mm';
+  let h = `<div class="page sheet">`;
+  for (const [cx, cy] of S.M) h += `<div class="mark" style="left:${mm(cx - S.MARK / 2)};top:${mm(cy - S.MARK / 2)};width:${mm(S.MARK)};height:${mm(S.MARK)}"></div>`;
+  h += `<div class="qr" style="left:${mm(S.QR.x)};top:${mm(S.QR.y)}">${qrSvg(qrText(exam.id, vi + 1, student && student.code), S.QR.s)}</div>`;
+  const sch = DB.data.settings.school;
+  h += `<div class="sh-head" style="left:18mm;top:15mm;width:84mm">
+    <div class="sh-title">ХАРИУЛТЫН ХУУДАС</div>
+    ${sch ? `<div class="sh-school">${esc(sch)}</div>` : ''}
+    <div class="sh-exam">${esc(exam.name)}</div>
+    <table class="sh-info"><tr>
+      <td>Хувилбар<b class="big">${vi + 1}</b></td>
+      <td>Код<b class="big code">${student ? esc(student.code) : '&nbsp;'}</b></td>
+      <td>Анги<b class="big">${student ? esc(student.cls) : '&nbsp;'}</b></td>
+    </tr></table>
+    ${opts.printName && student ? `<div class="sh-name">${esc(student.last)} ${esc(student.first)}</div>` :
+      (!student ? `<div class="sh-name">Нэр: ...........................................</div>` : '')}
+  </div>`;
+  h += `<div class="sh-instr" style="left:14mm;top:42.5mm;width:120mm">Хар/хөх үзгээр дугуйг <b>бүрэн</b> будна:
+    <span class="bub-ex filled"></span> зөв, <span class="bub-ex"></span><span class="bub-ex half"></span> буруу.
+    Хуудсыг нугалж, бохирдуулж болохгүй. Нөхөх даалгаварт үсэг бүрт нэг цифр будна.</div>`;
+  h += `<div class="sh-line" style="top:48.5mm"></div>`;
+  for (const it of L.items) {
+    if (it.t === 'num') h += `<div class="sh-num" style="left:${mm(it.x)};top:${mm(it.y - 2)};width:7.3mm">${it.text}</div>`;
+    else if (it.t === 'fillhead') {
+      h += `<div class="sh-num fh" style="left:${mm(it.x - 1.2)};top:${mm(it.y - 2)};width:6mm">${it.text}</div>`;
+      for (let d = 0; d < 10; d++) h += `<div class="sh-dig" style="left:${mm(it.digitsX + d * it.pitch - 1.5)};top:${mm(it.y - 1.4)}">${d}</div>`;
+    } else if (it.t === 'letter') h += `<div class="sh-let" style="left:${mm(it.x + 1.4)};top:${mm(it.y - 1.7)}">${it.text}</div>`;
+    else if (it.t === 'sep') h += `<div class="sh-sep" style="left:${mm(it.x)};top:${mm(it.y)};width:${mm(it.w)}"></div>`;
+  }
+  for (const b of L.bubbles) {
+    const d = b.r * 2;
+    const filled = opts.key && isKeyBubble(qs[b.q], b);
+    h += `<div class="bub ${b.kind}${filled ? ' key' : ''}" style="left:${mm(b.x - b.r)};top:${mm(b.y - b.r)};width:${mm(d)};height:${mm(d)}">${b.kind === 'mc' ? b.label : ''}</div>`;
+  }
+  h += `<div class="sh-foot" style="left:18mm;top:203mm;width:112mm">${esc(exam.id)} · хувилбар ${vi + 1} · ${qs.length} даалгавар${L.overflow ? ' · <b style="color:red">БАГТААГҮЙ!</b>' : ''}</div>`;
+  h += `</div>`;
+  return h;
+}
+
+function isKeyBubble(q, b) {
+  if (b.kind === 'mc') return LETTERS[b.opt] === q.answer;
+  const digits = q.answer.replace(/[^0-9]/g, '');
+  return +digits[b.letter] === b.digit;
+}
+
+/* Шалгалтын материалыг A5 хуудсуудад хуваах */
+function questionHtml(q, n) {
+  const img = q.image ? `<img class="q-img${/s02|thermo/.test(q.image) ? ' tall' : ''}" src="${esc(q.image)}" alt="">` : '';
+  let body = `<div class="q-text"><b class="q-n">${n}.</b> ${q.type === 'fill' ? renderBlanks(q.text) : q.text}</div>`;
+  if (q.type === 'mc') {
+    const opts = (q.options || []).filter(o => String(o).trim() !== '');
+    const plain = opts.map(o => String(o).replace(/<[^>]+>/g, ''));
+    const maxLen = Math.max(...plain.map(s => s.length));
+    const cls = maxLen <= 9 ? 'row5' : maxLen <= 22 ? 'row2' : 'row1';
+    body += `<div class="q-opts ${cls}">` + opts.map((o, k) => `<div><b>${LETTERS[k]}.</b> ${o}</div>`).join('') + `</div>`;
+  }
+  const pts = q.type === 'fill' ? `<span class="q-pts">(${fmtNum(+q.points)} оноо)</span>` : '';
+  return `<div class="q-block ${q.image ? 'has-img' : ''}">${img}${body}${pts}<div style="clear:both"></div></div>`;
+}
+
+function materialHeader(exam, vi, student) {
+  const sch = DB.data.settings.school;
+  const max = DB.variantQuestions(exam, vi).reduce((a, q) => a + (+q.points || 0), 0);
+  return `<div class="m-head">
+    <div class="m-top"><span>${esc(sch || '')}</span><span>Хугацаа: ${exam.duration || 40} мин · Нийт ${fmtNum(max)} оноо</span></div>
+    <div class="m-title">${esc(exam.name)}</div>
+    <div class="m-sub"><span class="m-var">Хувилбар ${vi + 1}</span>
+      <span>Код: <b>${student ? esc(student.code) : '__________'}</b></span>
+      <span>Анги: <b>${student ? esc(student.cls) : '______'}</b></span></div>
+    <div class="m-note">Сонгох даалгаврын зөв хариултыг, нөхөх даалгаврын цифрүүдийг сүүлийн хуудасны хариултын хуудсанд буддаг.</div>
+  </div>`;
+}
+
+/* Контейнер дотор хуудсуудыг үүсгэж, DOM-оор хэмжин хуваана */
+function appendMaterial(root, exam, vi, student) {
+  const qs = DB.variantQuestions(exam, vi);
+  const pages = [];
+  const newPage = () => {
+    const p = document.createElement('div');
+    p.className = 'page material';
+    p.innerHTML = '<div class="m-body"></div><div class="m-foot"></div>';
+    root.appendChild(p);
+    pages.push(p);
+    return p.firstChild;
+  };
+  let body = newPage();
+  body.insertAdjacentHTML('beforeend', materialHeader(exam, vi, student));
+  qs.forEach((q, i) => {
+    body.insertAdjacentHTML('beforeend', questionHtml(q, i + 1));
+    if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
+      const last = body.lastElementChild;
+      body = newPage();
+      body.appendChild(last);
+    }
+  });
+  pages.forEach((p, i) => {
+    p.querySelector('.m-foot').textContent = `Хувилбар ${vi + 1} · ${i + 1}/${pages.length + 1}`;
+  });
+  return pages.length;
+}
+
+/* Зураг ачаалагдсаны дараа хуудсыг дахин хуваах шаардлагатай тул зургийг урьдчилан ачаална */
+function preloadImages(urls) {
+  return Promise.all([...new Set(urls.filter(Boolean))].map(u => new Promise(res => {
+    const im = new Image(); im.onload = im.onerror = res; im.src = u;
+  })));
+}

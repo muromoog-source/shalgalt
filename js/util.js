@@ -1,0 +1,78 @@
+/* Туслах функцууд */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = (n = 8) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+const LETTERS = 'ABCDE';
+const FILL_LETTERS = 'abcdefghijklmnop';
+const round1 = x => Math.round(x * 10) / 10;
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+
+function toast(msg, type = 'ok', ms = 2600) {
+  let box = $('#toasts');
+  if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.innerHTML = msg;
+  box.appendChild(t);
+  setTimeout(() => t.classList.add('hide'), ms);
+  setTimeout(() => t.remove(), ms + 400);
+}
+
+function modal(html, opts = {}) {
+  const wrap = document.createElement('div');
+  wrap.className = 'modal-wrap';
+  wrap.innerHTML = `<div class="modal ${opts.wide ? 'wide' : ''}"><button class="modal-x" title="Хаах">×</button>${html}</div>`;
+  document.body.appendChild(wrap);
+  const close = () => { wrap.remove(); opts.onClose && opts.onClose(); };
+  wrap.querySelector('.modal-x').onclick = close;
+  wrap.addEventListener('mousedown', e => { if (e.target === wrap) close(); });
+  return { el: wrap.querySelector('.modal'), close };
+}
+
+function confirmBox(msg) { return window.confirm(msg); }
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+function median(arr) {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function mean(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
+function stdev(arr) {
+  if (arr.length < 2) return 0;
+  const m = mean(arr);
+  return Math.sqrt(arr.reduce((a, b) => a + (b - m) ** 2, 0) / (arr.length - 1));
+}
+function fmtNum(x, d = 1) {
+  if (x == null || isNaN(x)) return '–';
+  const r = Math.round(x * 10 ** d) / 10 ** d;
+  return String(r).replace('.', ',');
+}
+function fmtDate(ts) {
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+/* Монгол хэлний харьцуулалт */
+const collator = new Intl.Collator('mn');
+const byName = (a, b) => collator.compare(a.last + a.first, b.last + b.first);
+const byClass = (a, b) => collator.compare(a, b);
+
+/* Нөхөх даалгаврын текстийн [ab] → нүдтэй үсэг */
+function renderBlanks(html) {
+  return String(html).replace(/\[([a-zA-Z]+)\]/g, (_, s) =>
+    '<span class="blanks">' + s.split('').map(c => `<span class="blank">${c}</span>`).join('') + '</span>');
+}
+function fillLetterCount(q) {
+  return q.answer.replace(/[^0-9]/g, '').length;
+}
+function fillGroups(q) { return q.answer.split(',').map(s => s.trim()); }
