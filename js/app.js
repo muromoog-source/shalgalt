@@ -8,6 +8,7 @@ const App = {
     window.addEventListener('hashchange', () => this.fromHash());
     window.addEventListener('afterprint', () => document.body.classList.remove('print-view'));
     this.fromHash();
+    Sync.init();
   },
   fromHash() {
     const [p, arg] = location.hash.replace('#', '').split('/');
@@ -93,8 +94,9 @@ Pages.students = v => {
       <select id="stCls">${App.classOptions(cur, 'Бүх анги')}</select>
     </div>
     <p class="mut" style="margin:10px 0 0">Excel: хуудас бүрийн нэр = ангийн нэр (жишээ: <b>10А</b>), баганууд <b>Овог, Нэр</b> (заавал биш: <b>Код</b>, <b>Анги</b>).
-    Код байхгүй бол давтагдашгүй 5 тэмдэгт нууц код (шифр) автоматаар олгоно. Хариултын хуудсанд зөвхөн код хэвлэгдэж, нэр нууц хадгалагдана.</p>
+    Код байхгүй (эсвэл 4 оронтой тоо биш) бол давтагдашгүй <b>4 оронтой тоон</b> код (1000–9999) автоматаар олгоно. Хариултын хуудсанд зөвхөн код гарч, нэр нууц хадгалагдана. Хоосон хуудсан дээр сурагч кодоо 4 нүдэнд гараар бичнэ.</p>
   </div>
+  ${(() => { const bad = DB.data.students.filter(s => !DB.isCode(s.code)).length; return bad ? `<div class="note" style="margin-bottom:12px">${bad} сурагч хуучин (4 оронтой тоо биш) кодтой байна. <button class="btn sm pri" id="stConv">Бүгдийг 4 оронтой тоон код болгох</button></div>` : ''; })()}
   ${cur ? `<div class="row" style="margin-bottom:10px">
     <b>${esc(cur)}</b><span class="mut">${list.length} сурагч</span><div class="grow"></div>
     <button class="btn sm" id="stCodes">🖨 Кодын хуудас хэвлэх</button>
@@ -114,6 +116,14 @@ Pages.students = v => {
   };
   $('#stExport').onclick = () => XLS.exportStudents(DB.data.students.filter(s => !cur || s.cls === cur));
   $('#stAdd').onclick = () => editStudent(null, cur);
+  if ($('#stConv')) $('#stConv').onclick = () => {
+    if (!confirmBox('Хуучин кодуудыг 4 оронтой тоон кодоор солих уу? Хуучин кодоор хэвлэсэн хуудас тохирохгүй болно. Үр дүнгүүд шинэ кодод шилжинэ.')) return;
+    DB.data.students.filter(s => !DB.isCode(s.code)).forEach(s => {
+      const old = s.code; s.code = DB.newCode();
+      DB.data.results.filter(r => r.code === old).forEach(r => r.code = s.code);
+    });
+    DB.save(); toast('Кодууд шинэчлэгдлээ'); App.refresh();
+  };
   if (cur) {
     $('#stCodes').onclick = () => { App.state.print = { mode: 'codes', cls: cur }; App.go('print'); };
     $('#stRegen').onclick = () => {
@@ -154,7 +164,12 @@ function importStudentsFlow(rows) {
       if (rep) DB.data.students = DB.data.students.filter(s => s.cls !== c);
       for (const r of arr) {
         const ex = DB.data.students.find(s => s.cls === c && s.last === r.last && s.first === r.first);
-        if (ex) { keep++; if (r.code && !DB.studentByCode(r.code.toUpperCase())) ex.code = r.code.toUpperCase(); continue; }
+        if (ex) {
+          keep++;
+          const want = DB.isCode(r.code) && !DB.studentByCode(r.code) ? r.code : (!DB.isCode(ex.code) ? DB.newCode() : null);
+          if (want) { DB.data.results.filter(x => x.code === ex.code).forEach(x => x.code = want); ex.code = want; }
+          continue;
+        }
         DB.addStudent(c, r.last, r.first, r.code); add++;
       }
     }
@@ -173,8 +188,9 @@ function editStudent(s, cls) {
     <datalist id="clsList">${DB.classes().map(c => `<option>${esc(c)}</option>`).join('')}</datalist>
     <div class="row end" style="margin-top:14px"><button class="btn pri" id="esOk">Хадгалах</button></div>`);
   $('#esOk', m.el).onclick = () => {
-    const c = $('#esC', m.el).value.trim(), l = $('#esL', m.el).value, f = $('#esF', m.el).value, k = $('#esK', m.el).value.trim().toUpperCase();
+    const c = $('#esC', m.el).value.trim(), l = $('#esL', m.el).value, f = $('#esF', m.el).value, k = $('#esK', m.el).value.trim();
     if (!c || !f) return toast('Анги, нэрийг бөглөнө үү', 'warn');
+    if (k && !DB.isCode(k)) return toast('Код 1000–9999 хоорондох 4 оронтой тоо байна', 'warn');
     if (s) {
       if (k && k !== s.code) {
         if (DB.studentByCode(k)) return toast('Ийм код өөр сурагчид байна', 'err');
@@ -393,13 +409,14 @@ function examEditor(v, id) {
   const st = App.state.ed = App.state.ed && App.state.ed.id === id ? App.state.ed : { id, vi: 0 };
   const vi = Math.min(st.vi, e.variants.length - 1);
   const qs = DB.variantQuestions(e, vi);
-  const L = sheetLayout(qs);
+  const L = sheetLayout(qs, e);
   const nr = DB.data.results.filter(r => r.examId === e.id).length;
   v.innerHTML = `<div class="row"><button class="btn sm" onclick="App.go('exams')">← Буцах</button><h1 style="margin:0">Шалгалт засах</h1></div>
   <div class="card" style="margin-top:12px"><div class="row">
     <label class="f grow">Нэр<input type="text" id="exN" value="${esc(e.name)}"></label>
     <label class="f">Анги<input type="number" id="exG" value="${esc(e.grade)}" style="width:80px"></label>
     <label class="f">Хугацаа (мин)<input type="number" id="exD" value="${esc(e.duration || 40)}" style="width:90px"></label>
+    <label class="f">Нөхөх даалгаврын хариулт<select id="exF"><option value="write">Цифрээ нүдэнд бичнэ (камер таньна)</option><option value="bubble" ${isWriteMode(e) ? '' : 'selected'}>Цифр бүрийг дугуйгаар будна</option></select></label>
   </div>${nr ? `<p class="note" style="margin-bottom:0">Энэ шалгалтад ${nr} үр дүн байна. Даалгаврын дараалал өөрчилбөл хуучин хэвлэсэн хуудас тохирохгүй болохыг анхаарна уу.</p>` : ''}</div>
   <div class="vtabs">${e.variants.map((x, i) => `<button data-v="${i}" class="${i === vi ? 'on' : ''}">Хувилбар ${i + 1} (${x.length})</button>`).join('')}
     <button data-v="add">+ Хувилбар</button>${e.variants.length > 1 ? '<button data-v="del" class="btn bad">− Энэ хувилбарыг хасах</button>' : ''}</div>
@@ -416,6 +433,10 @@ function examEditor(v, id) {
   </div>`;
   const saveHead = () => { e.name = $('#exN').value; e.grade = +$('#exG').value || ''; e.duration = +$('#exD').value || 40; DB.save(); };
   ['#exN', '#exG', '#exD'].forEach(s => $(s).onchange = saveHead);
+  $('#exF').onchange = ev => {
+    if (nr && !confirmBox('Хариултын хуудасны загвар өөрчлөгдөнө. Өмнө хэвлэсэн хуудсууд уншигдахгүй болно. Үргэлжлүүлэх үү?')) { ev.target.value = isWriteMode(e) ? 'write' : 'bubble'; return; }
+    e.fillMode = ev.target.value; DB.save(); App.refresh();
+  };
   $('.vtabs').onclick = ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.v === 'add') { e.variants.push([]); st.vi = e.variants.length - 1; }
@@ -636,7 +657,7 @@ const Scanner = {
       const r = OMR.process(vd);
       const s = $('#camSt');
       if (r.ok) {
-        const key = r.qr.examId + r.qr.variant + r.qr.code + r.answers.join('');
+        const key = r.qr.examId + r.qr.variant + r.code + r.answers.join('');
         if (this.last === key) {   // 2 дараалсан кадр ижил бол баталгаажуулна
           this.paused = true; this.last = null;
           if (navigator.vibrate) navigator.vibrate(120);
@@ -720,6 +741,12 @@ function manualEntry() {
   };
 }
 
+function drawCrop(cv, b) {
+  const cx = cv.getContext('2d'), im = cx.createImageData(40, 40);
+  b.crop.forEach((g, k) => { im.data[k * 4] = im.data[k * 4 + 1] = im.data[k * 4 + 2] = g; im.data[k * 4 + 3] = 255; });
+  cx.putImageData(im, 0, 0);
+}
+
 function showScanResult(r, onDone) {
   const box = $('#resBox');
   const done = () => { if (onDone) onDone(); else if (Scanner.stream) { Scanner.paused = false; const s = $('#camSt'); if (s) { s.textContent = 'Дараагийн хуудсыг харуулна уу'; s.className = 'st'; } } };
@@ -732,9 +759,12 @@ function showScanResult(r, onDone) {
     return;
   }
   const e = r.exam, qs = r.questions;
-  let code = r.qr.code;
+  let code = r.code != null ? r.code : r.qr.code;
+  let codeLow = !!r.codeLow;
   const studs = DB.data.students.slice().sort((a, b) => byClass(a.cls, b.cls) || byName(a, b));
   const ans = r.answers;
+  const lowSet = new Set(r.lowConf || []);
+  const lowQ = new Set([...lowSet].map(k => +k.split(':')[0]));
   const render = () => {
     const st = DB.studentByCode(code);
     const g = gradeAnswers(qs, ans);
@@ -744,25 +774,33 @@ function showScanResult(r, onDone) {
       <div class="score-big">${fmtNum(g.score)}<span class="mut" style="font-size:16px">/${fmtNum(g.max)}</span></div></div>
       <div class="row" style="margin:8px 0">
         ${r.qr.code ? `<span>Код: <b class="code">${esc(code)}</b></span> <b>${st ? esc(st.last + ' ' + st.first + ' · ' + st.cls) : '<span style="color:var(--warn)">Бүртгэлгүй код</span>'}</b>`
-        : `<label class="f grow">Сурагч сонгох (хоосон хуудас)<select id="rsSt"><option value="">— сонгох —</option>${studs.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(s.cls)} · ${esc(s.last)} ${esc(s.first)} (${esc(s.code)})</option>`).join('')}</select></label>`}
+        : `${r.codeSrc === 'hand' ? `<div style="width:100%"><div class="row" style="gap:6px">${(r.codeBoxes || []).map((b, i) => `<div style="text-align:center"><canvas data-cb="${i}" width="40" height="40" style="width:46px;height:46px;border:2px solid ${b.blank ? '#ccc' : b.p < OMR.DIGIT_CONF ? '#f59e0b' : '#2563eb'};border-radius:6px"></canvas><div class="small"><b>${b.blank ? '·' : b.d}</b></div></div>`).join('')}
+            <div class="grow small">Гараар бичсэн код: <b class="code">${esc((r.codeRaw || '').replace(/_/g, '·'))}</b><br>
+            ${code ? `→ <b class="code">${esc(code)}</b> ${st ? esc(st.last + ' ' + st.first + ' · ' + st.cls) : '<span style="color:var(--warn)">бүртгэлгүй</span>'}` : '<span style="color:var(--bad)">танигдсангүй</span>'}
+            ${codeLow ? '<br><b style="color:var(--warn)">⚠ Эргэлзээтэй — сурагчийг шалгана уу</b>' : ''}</div></div></div>` : ''}
+          <label class="f grow">${r.codeSrc === 'hand' ? 'Сурагч (шаардлагатай бол солино)' : 'Сурагч сонгох (хоосон хуудас)'}<select id="rsSt"><option value="">— сонгох —</option>${studs.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(s.cls)} · ${esc(s.last)} ${esc(s.first)} (${esc(s.code)})</option>`).join('')}</select></label>`}
       </div>
       ${exist && !r.manual ? `<div class="note">Энэ сурагчийн үр дүн өмнө нь хадгалагдсан байна (${fmtNum(gradeAnswers(qs, exist.answers).score)} оноо). Хадгалбал солигдоно.</div>` : ''}
+      ${lowSet.size ? `<div class="note">⚠ Гараар бичсэн ${lowSet.size} цифрийг камер эргэлзээтэй таньсан. Шаргал хүрээтэй даалгавар дээр дарж зурагтай нь харьцуулна уу.</div>` : ''}
       <div class="ans-grid" style="margin-top:10px">${qs.map((q, i) => {
         const d = g.details[i], a = ans[i] || '';
         const cls = d.ok ? 'ok' : (d.s > 0 ? 'part' : 'no');
         let shown = a || '–';
         if (q.type === 'fill') { let pos = 0; shown = fillGroups(q).map(g => { const s = a.substr(pos, g.length); pos += g.length; return s; }).join(',').replace(/_/g, '·'); }
-        return `<div class="ans ${cls} ${/[*_]/.test(a) || !a ? 'warn' : ''}" data-i="${i}"><small>${i + 1}.</small><b>${esc(shown)}</b><small>${d.ok ? '✓' : 'зөв: ' + esc(q.answer)}</small></div>`;
+        const low = lowQ.has(i);
+        return `<div class="ans ${cls} ${/[*_]/.test(a) || !a || low ? 'warn' : ''}" data-i="${i}" ${low ? 'style="outline:2px solid #f59e0b"' : ''}><small>${i + 1}.${low ? ' ⚠ шалга' : ''}</small><b>${esc(shown)}</b><small>${d.ok ? '✓' : 'зөв: ' + esc(q.answer)}</small></div>`;
       }).join('')}</div>
       <p class="mut small">Хариулт дээр дарж засна. <b>*</b> — давхар будсан, <b>–/·</b> — будаагүй.</p>
       <div class="row end"><button class="btn" id="rsSkip">Алгасах</button><button class="btn ok lg" id="rsSave">✓ Хадгалах</button></div>
       ${r.G ? '<canvas class="ov" id="ovc" style="margin-top:10px"></canvas>' : ''}
     </div>`;
     if (r.G) OMR.drawOverlay(r, $('#ovc'));
-    if ($('#rsSt')) $('#rsSt').onchange = ev => { code = ev.target.value; render(); };
+    if ($('#rsSt')) $('#rsSt').onchange = ev => { code = ev.target.value; codeLow = false; render(); };
+    (r.codeBoxes || []).forEach((b, i) => { const cv = $(`canvas[data-cb="${i}"]`, box); if (cv) drawCrop(cv, b); });
     $('#rsSkip').onclick = () => { box.innerHTML = '<div class="card empty">Алгаслаа</div>'; done(); };
     $('#rsSave').onclick = () => {
       if (!code) return toast('Сурагчийг сонгоно уу', 'warn');
+      if (codeLow && !confirmBox('Гараар бичсэн код эргэлзээтэй танигдсан. Сонгосон сурагч зөв үү?')) return;
       const ex = DB.data.results.find(x => x.examId === e.id && x.code === code);
       if (ex && !r.manual && !confirmBox('Хуучин үр дүнг солих уу?')) return;
       DB.upsertResult({ examId: e.id, code, variant: r.variant, answers: ans.slice(), cls: (DB.studentByCode(code) || {}).cls || '', scannedAt: Date.now(), source: r.manual ? 'manual' : 'scan' });
@@ -778,10 +816,14 @@ function showScanResult(r, onDone) {
       m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; m.close(); render(); } };
     } else {
       const n = fillLetterCount(q);
-      const m = modal(`<h3>${i + 1}-р даалгавар (${n} цифр: ${FILL_LETTERS.slice(0, n)})</h3><input type="text" inputmode="numeric" id="fa" value="${esc((ans[i] || '').replace(/[_*]/g, ''))}" maxlength="${n}" style="font-size:22px;letter-spacing:4px;width:100%">
+      const bs = (r.boxes || []).filter(b => b.q === i);
+      const crops = bs.length ? `<div class="row" style="gap:8px;margin-bottom:10px">${bs.map(b => `<div style="text-align:center"><canvas data-l="${b.letter}" width="40" height="40" style="width:64px;height:64px;border:2px solid ${b.blank ? '#ccc' : b.p < OMR.DIGIT_CONF ? '#f59e0b' : '#16a34a'};border-radius:6px;image-rendering:pixelated"></canvas><div class="small"><i>${FILL_LETTERS[b.letter]}</i> → <b>${b.blank ? '·' : b.d}</b> ${b.blank ? '' : Math.round(b.p * 100) + '%'}</div></div>`).join('')}</div>` : '';
+      const m = modal(`<h3>${i + 1}-р даалгавар (${n} цифр: ${FILL_LETTERS.slice(0, n)})</h3>${crops}<input type="text" inputmode="numeric" id="fa" value="${esc((ans[i] || '').replace(/[_*]/g, ''))}" maxlength="${n}" style="font-size:22px;letter-spacing:4px;width:100%">
         <div class="row end" style="margin-top:10px"><button class="btn pri" id="faOk">OK</button></div>`);
+      bs.forEach(b => drawCrop($(`canvas[data-l="${b.letter}"]`, m.el), b));
       const inp = $('#fa', m.el); inp.focus();
-      const ok = () => { ans[i] = (inp.value.replace(/\D/g, '') + '_'.repeat(n)).slice(0, n); m.close(); render(); };
+      const clearLow = () => bs.forEach(b => lowSet.delete(i + ':' + b.letter));
+      const ok = () => { ans[i] = (inp.value.replace(/\D/g, '') + '_'.repeat(n)).slice(0, n); clearLow(); lowQ.delete(i); m.close(); render(); };
       $('#faOk', m.el).onclick = ok; inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); };
     }
   };
@@ -930,6 +972,13 @@ Pages.settings = v => {
     <label class="f">Чанарын босго (%)<input type="number" id="sQ" value="${S.qualityPct}" style="width:90px"></label>
     <label class="chk"><input type="checkbox" id="sN" ${S.printNames ? 'checked' : ''}> Хариултын хуудсанд нэрийг анхдагчаар хэвлэх</label></div>
     <div class="row end" style="margin-top:10px"><button class="btn pri" id="sOk">Хадгалах</button></div></div>
+  <div class="card" id="sbCard"><h3>☁ Supabase синк (компьютер ↔ утас автоматаар)</h3>
+    <p class="mut">Холбогдсон бол утсаар уншуулсан үр дүн, сурагч, шалгалт бүх төхөөрөмжид шууд гарна. Компьютер, утас хоёр дээр <b>ижил бүртгэлээр</b> нэвтэрнэ.
+    Тохируулах заавар: README.md файлын "Supabase" хэсэг.</p>
+    <div class="row"><label class="f grow">Project URL<input type="text" id="sbUrl" value="${esc(Sync.cfg().url)}" placeholder="https://xxxx.supabase.co"></label>
+    <label class="f grow">Publishable (эсвэл anon public) key<input type="text" id="sbKey" value="${esc(Sync.cfg().key)}" placeholder="sb_publishable_... эсвэл eyJhbGciOi..."></label>
+    <button class="btn" id="sbSave">Холбох</button></div>
+    <div id="sbAuth" style="margin-top:12px"></div></div>
   <div class="card"><h3>Өгөгдөл шилжүүлэх / нөөцлөх</h3>
     <p class="mut">Бүх өгөгдөл зөвхөн энэ төхөөрөмжийн браузерт хадгалагдана (${fmtNum(size / 1024, 0)} КБ). Компьютер ↔ утас хооронд шилжүүлэх, нөөцлөхдөө файл ашиглана.
     "Нэгтгэх" горим нь өгөгдлийг давхардуулахгүйгээр нэмнэ (утсаар уншуулсан үр дүнг компьютерт нэгтгэхэд тохиромжтой).</p>
@@ -943,6 +992,40 @@ Pages.settings = v => {
   $('#sOk').onclick = () => {
     Object.assign(S, { school: $('#sS').value.trim(), teacher: $('#sT').value.trim(), passPct: +$('#sP').value || 60, qualityPct: +$('#sQ').value || 70, printNames: $('#sN').checked });
     DB.save(); toast('Хадгаллаа');
+  };
+  const sbAuth = () => {
+    const el = $('#sbAuth'); if (!el) return;
+    if (!Sync.client) { el.innerHTML = '<span class="mut">Холбогдоогүй байна.</span>'; return; }
+    if (Sync.user) {
+      el.innerHTML = `<div class="row"><span>✅ Нэвтэрсэн: <b>${esc(Sync.user.email)}</b> · Төлөв: <b>${esc({ idle: 'синк хийгдсэн', busy: 'синк хийж байна', err: 'алдаа — ' + Sync.lastErr, login: 'нэвтрээгүй', off: 'унтраалттай' }[Sync.status] || Sync.status)}</b></span>
+        <div class="grow"></div><button class="btn sm pri" id="sbSync">🔄 Одоо синк хийх</button><button class="btn sm" id="sbFull">Бүгдийг дахин илгээх</button><button class="btn sm bad" id="sbOut">Гарах</button></div>`;
+      $('#sbSync').onclick = async () => { await Sync.syncNow(); toast(Sync.status === 'err' ? 'Алдаа: ' + esc(Sync.lastErr) : 'Синк хийгдлээ', Sync.status === 'err' ? 'err' : 'ok'); sbAuth(); };
+      $('#sbFull').onclick = async () => { await Sync.resetMeta(); toast('Дахин синк хийлээ'); sbAuth(); };
+      $('#sbOut').onclick = async () => { await Sync.signOut(); sbAuth(); };
+    } else {
+      el.innerHTML = `<div class="row"><label class="f">Имэйл<input type="text" id="sbE" autocomplete="username"></label>
+        <label class="f">Нууц үг<input type="password" id="sbP" autocomplete="current-password"></label>
+        <button class="btn pri" id="sbIn">Нэвтрэх</button><button class="btn" id="sbUp">Шинээр бүртгүүлэх</button></div>
+        <p class="mut small">Анх удаа: "Шинээр бүртгүүлэх" → имэйлээр ирсэн баталгаажуулах холбоосыг дарна → энд нэвтэрнэ.</p>`;
+      const go = async up => {
+        const e = $('#sbE').value.trim(), p = $('#sbP').value;
+        if (!e || p.length < 6) return toast('Имэйл, 6+ тэмдэгт нууц үг оруулна уу', 'warn');
+        try {
+          if (up) { const d = await Sync.signUp(e, p); toast(d.session ? 'Бүртгэгдлээ' : 'Имэйлээ шалгаж баталгаажуулна уу', 'ok', 6000); }
+          else { await Sync.signIn(e, p); toast('Нэвтэрлээ — синк хийж байна'); }
+        } catch (err) { toast('Алдаа: ' + esc(err.message), 'err', 6000); }
+        setTimeout(sbAuth, 800);
+      };
+      $('#sbIn').onclick = () => go(false); $('#sbUp').onclick = () => go(true);
+    }
+  };
+  sbAuth();
+  $('#sbSave').onclick = async () => {
+    const u = $('#sbUrl').value.trim(), k = $('#sbKey').value.trim();
+    if (u && !/^https:\/\/.+/.test(u)) return toast('URL https://-ээр эхэлнэ', 'warn');
+    let role = ''; try { role = JSON.parse(atob((k.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/'))).role || ''; } catch (e) {}
+    if (role === 'service_role' || /^sb_secret_/.test(k)) return toast('service_role түлхүүр биш, anon public түлхүүрийг оруулна уу!', 'err', 6000);
+    Sync.saveCfg(u, k); await Sync.init(); toast(u ? 'Холбогдлоо' : 'Салгалаа'); sbAuth();
   };
   $('#bkOut').onclick = () => downloadBlob(new Blob([DB.exportJSON()], { type: 'application/json' }), `shalgalt_noots_${new Date().toISOString().slice(0, 10)}.json`);
   const imp = mode => async ev => {

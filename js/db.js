@@ -18,9 +18,10 @@ const DB = {
     return d;
   },
 
-  save() {
+  save(opts = {}) {
     try {
       localStorage.setItem(DB_KEY, JSON.stringify(this.data));
+      if (!opts.fromSync && typeof Sync !== 'undefined') Sync.schedule();
     } catch (e) {
       toast('Хадгалах зай дүүрсэн байна! Тохиргоо хэсгээс нөөц хуулбар авч, хуучин үр дүн/зургаа устгана уу.', 'err', 6000);
       throw e;
@@ -53,18 +54,21 @@ const DB = {
   },
   variantQuestions(exam, vi) { return (exam.variants[vi] || []).map(id => this.q(id)).filter(Boolean); },
 
-  newCode() {
+  /* 4 оронтой тоон код (1000–9999): Excel эхний 0-ийг устгадаг тул 1000-аас эхэлнэ */
+  newCode(extraUsed) {
     const used = new Set(this.data.students.map(s => s.code));
+    if (extraUsed) extraUsed.forEach(c => used.add(c));
+    if (used.size >= 8999) throw new Error('Код дууссан');
     for (;;) {
-      const a = crypto.getRandomValues(new Uint8Array(5));
-      const c = Array.from(a, b => CODE_CHARS[b % CODE_CHARS.length]).join('');
+      const c = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
       if (!used.has(c)) return c;
     }
   },
+  isCode(c) { return /^\d{4}$/.test(String(c || '')); },
 
   addStudent(cls, last, first, code) {
-    code = (code || '').toString().trim().toUpperCase();
-    if (!code || this.studentByCode(code)) code = this.newCode();
+    code = (code || '').toString().trim();
+    if (!this.isCode(code) || this.studentByCode(code)) code = this.newCode();
     const s = { id: uid(), cls: String(cls).trim(), last: String(last || '').trim(), first: String(first || '').trim(), code };
     this.data.students.push(s);
     return s;

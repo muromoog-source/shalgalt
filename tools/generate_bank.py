@@ -701,7 +701,7 @@ for v, (m, t0) in enumerate([(0.5, 20), (1, 50), (2, 40), (0.2, 0)]):
 exams = []
 for g, name in [(10, "Физик 10-р анги — Дулаан (40 мин)"), (11, "Физик 11-р анги — Молекул физик, термодинамик (40 мин)")]:
     exams.append(dict(id="phys%d" % g, name=name, grade=g, subject="Физик", duration=40,
-                      variants=EXAMS[g], builtin=True))
+                      variants=EXAMS[g], builtin=True, fillMode="write"))
 
 bank = dict(version=1, questions=QUESTIONS, exams=exams)
 with open(os.path.join(ROOT, "data", "bank.js"), "w", encoding="utf-8") as f:

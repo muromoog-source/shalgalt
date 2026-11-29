@@ -70,3 +70,11 @@
   #printRoot .page { box-shadow: none !important; margin: 0; page-break-after: always; break-after: page; }
   #printRoot .page:last-child { page-break-after: auto; break-after: auto; }
 }
+/* Гараар бичих нүд */
+.wbox { border: .3mm solid #9a9a9a; border-radius: .6mm; font-size: 15pt; font-family: "Comic Sans MS", cursive; text-align: center; line-height: 7.8mm; color: #000; }
+.sh-blet { font-size: 5.5pt; font-style: italic; color: #555; line-height: 2mm; }
+.wsample { font-family: "Comic Sans MS", cursive; font-size: 8pt; letter-spacing: .6mm; }
+.sh-cell { border: .3mm solid #000; font-size: 6.5pt; padding: .5mm 1.5mm; }
+.sh-cell b { display: block; font-size: 13pt; text-align: center; line-height: 1.15; }
+.sh-clab { font-size: 6.2pt; line-height: 2.6mm; }
+.wbox.code { border-color: #555; font-family: Arial, sans-serif; font-weight: 700; font-size: 14pt; }

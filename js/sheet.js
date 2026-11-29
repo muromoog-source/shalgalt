@@ -7,11 +7,15 @@ const SHEET = {
   QR: { x: 104, y: 15, s: 24 },
   COLS: [13, 54.5, 96], COL_Y0: 52, COL_Y1: 194,
   MC: { rowH: 5.2, x0: 9.5, pitch: 6.2, r: 1.8 },
-  FILL: { headH: 5.2, rowH: 4.3, x0: 6.6, pitch: 3.65, r: 1.55, gap: 1.6 }
+  FILL: { headH: 5.2, rowH: 4.3, x0: 6.6, pitch: 3.65, r: 1.55, gap: 1.6 },
+  CODE: { x: 38, y: 29.4, w: 6.4, h: 7.8, pitch: 7.0, n: 4 },  // сурагчийн 4 оронтой код
+  WRITE: { headH: 4.2, rowH: 10.6, x0: 6, bw: 6.4, bh: 7.8, pitch: 7.1, gap: 1.6 }
 };
+const isWriteMode = exam => !!exam && exam.fillMode === 'write';
 
-function sheetLayout(questions) {
-  const S = SHEET;
+function sheetLayout(questions, exam, mode) {
+  const S = SHEET, write = mode ? mode === 'w' : isWriteMode(exam);
+  const boxes = [];    // гараар бичих нүд {q, letter, x, y, w, h}
   const bubbles = [];  // {q, kind:'mc'|'fill', opt|letter,digit, x,y,r}
   const items = [];    // хэвлэхэд зориулсан бичвэрүүд
   let col = 0, y = S.COL_Y0, overflow = false;
@@ -29,6 +33,23 @@ function sheetLayout(questions) {
         bubbles.push({ q: qi, kind: 'mc', opt: k, x: x0 + S.MC.x0 + k * S.MC.pitch, y: cy, r: S.MC.r, label: LETTERS[k] });
       }
       y += S.MC.rowH;
+    } else if (write) {
+      const groups = fillGroups(q), W = S.WRITE;
+      const h = W.headH + groups.length * W.rowH + W.gap;
+      need(h);
+      const x0 = S.COLS[col];
+      items.push({ t: 'num', x: x0 - 1.2, y: y + W.headH / 2, text: (qi + 1) + '.', left: true });
+      let yy = y + W.headH, li = 0;
+      groups.forEach((g, gi) => {
+        if (groups.length > 1) items.push({ t: 'glabel', x: x0, y: yy + 2.2 + W.bh / 2, text: (gi + 1) + ')' });
+        for (let j = 0; j < g.length; j++, li++) {
+          const bx = x0 + W.x0 + j * W.pitch, by = yy + 2.2;
+          items.push({ t: 'blet', x: bx, y: yy - 0.1, text: FILL_LETTERS[li] });
+          boxes.push({ q: qi, letter: li, x: bx, y: by, w: W.bw, h: W.bh });
+        }
+        yy += W.rowH;
+      });
+      y += h;
     } else {
       const nL = fillLetterCount(q);
       const groups = fillGroups(q);
@@ -51,7 +72,9 @@ function sheetLayout(questions) {
       y += h;
     }
   });
-  return { bubbles, items, overflow };
+  const C = S.CODE;
+  const codeBoxes = Array.from({ length: C.n }, (_, i) => ({ q: -1, letter: i, x: C.x + i * C.pitch, y: C.y, w: C.w, h: C.h }));
+  return { bubbles, boxes, codeBoxes, items, overflow };
 }
 
 function qrSvg(text, sizeMm) {
@@ -64,41 +87,42 @@ function qrSvg(text, sizeMm) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" style="width:${sizeMm}mm;height:${sizeMm}mm"><path d="${path}" fill="#000"/></svg>`;
 }
 
-function qrText(examId, variant, code) { return `SG1|${examId}|${variant}|${code || ''}`; }
+function qrText(examId, variant, code, mode) { return `SG1|${examId}|${variant}|${code || ''}|${mode || 'b'}`; }
 function parseQr(t) {
   const p = String(t || '').split('|');
   if (p[0] !== 'SG1' || p.length < 4) return null;
-  return { examId: p[1], variant: +p[2], code: p[3] || '' };
+  return { examId: p[1], variant: +p[2], code: p[3] || '', mode: p[4] === 'w' ? 'w' : p[4] === 'b' ? 'b' : null };
 }
 
 /* Хариултын хуудасны HTML (нэг A5 хуудас) */
 function renderSheet(exam, vi, student, opts = {}) {
   const S = SHEET;
   const qs = DB.variantQuestions(exam, vi);
-  const L = sheetLayout(qs);
+  const L = sheetLayout(qs, exam);
   const mm = v => v.toFixed(2) + 'mm';
   let h = `<div class="page sheet">`;
   for (const [cx, cy] of S.M) h += `<div class="mark" style="left:${mm(cx - S.MARK / 2)};top:${mm(cy - S.MARK / 2)};width:${mm(S.MARK)};height:${mm(S.MARK)}"></div>`;
-  h += `<div class="qr" style="left:${mm(S.QR.x)};top:${mm(S.QR.y)}">${qrSvg(qrText(exam.id, vi + 1, student && student.code), S.QR.s)}</div>`;
+  h += `<div class="qr" style="left:${mm(S.QR.x)};top:${mm(S.QR.y)}">${qrSvg(qrText(exam.id, vi + 1, student && student.code, isWriteMode(exam) ? 'w' : 'b'), S.QR.s)}</div>`;
   const sch = DB.data.settings.school;
-  h += `<div class="sh-head" style="left:18mm;top:15mm;width:84mm">
+  h += `<div class="sh-head" style="left:18mm;top:13.5mm;width:84mm;max-height:13mm;overflow:hidden">
     <div class="sh-title">ХАРИУЛТЫН ХУУДАС</div>
     ${sch ? `<div class="sh-school">${esc(sch)}</div>` : ''}
     <div class="sh-exam">${esc(exam.name)}</div>
-    <table class="sh-info"><tr>
-      <td>Хувилбар<b class="big">${vi + 1}</b></td>
-      <td>Код<b class="big code">${student ? esc(student.code) : '&nbsp;'}</b></td>
-      <td>Анги<b class="big">${student ? esc(student.cls) : '&nbsp;'}</b></td>
-    </tr></table>
-    ${opts.printName && student ? `<div class="sh-name">${esc(student.last)} ${esc(student.first)}</div>` :
-      (!student ? `<div class="sh-name">Нэр: ...........................................</div>` : '')}
   </div>`;
+  h += `<div class="sh-cell" style="left:18mm;top:27mm;width:17mm;height:10.5mm">Хувилбар<b>${vi + 1}</b></div>`;
+  h += `<div class="sh-clab" style="left:${mm(S.CODE.x)};top:26.6mm">Код (4 оронтой тоо)</div>`;
+  const cd = student && /^\d{4}$/.test(student.code) ? student.code : '';
+  L.codeBoxes.forEach((b, i) => { h += `<div class="wbox code" style="left:${mm(b.x)};top:${mm(b.y)};width:${mm(b.w)};height:${mm(b.h)}">${cd ? cd[i] : ''}</div>`; });
+  h += `<div class="sh-cell" style="left:69mm;top:27mm;width:31mm;height:10.5mm">Анги<b>${student ? esc(student.cls) : ''}</b></div>`;
+  h += `<div class="sh-name" style="left:18mm;top:38.6mm;width:84mm">${opts.printName && student ? esc(student.last + ' ' + student.first) : ''}</div>`;
   h += `<div class="sh-instr" style="left:14mm;top:42.5mm;width:120mm">Хар/хөх үзгээр дугуйг <b>бүрэн</b> будна:
     <span class="bub-ex filled"></span> зөв, <span class="bub-ex"></span><span class="bub-ex half"></span> буруу.
-    Хуудсыг нугалж, бохирдуулж болохгүй. Нөхөх даалгаварт үсэг бүрт нэг цифр будна.</div>`;
+    Хуудсыг нугалж, бохирдуулж болохгүй. ${isWriteMode(exam) ? 'Нөхөх даалгаварт нүд бүрт <b>нэг цифрийг</b> нүдний дотор томоор, тод бичнэ: <span class="wsample">0 1 2 3 4 5 6 7 8 9</span>' : 'Нөхөх даалгаварт үсэг бүрт нэг цифр будна.'}</div>`;
   h += `<div class="sh-line" style="top:48.5mm"></div>`;
   for (const it of L.items) {
-    if (it.t === 'num') h += `<div class="sh-num" style="left:${mm(it.x)};top:${mm(it.y - 2)};width:7.3mm">${it.text}</div>`;
+    if (it.t === 'num') h += `<div class="sh-num${it.left ? ' fh' : ''}" style="left:${mm(it.x)};top:${mm(it.y - 2)};width:7.3mm">${it.text}</div>`;
+    else if (it.t === 'glabel') h += `<div class="sh-let" style="left:${mm(it.x)};top:${mm(it.y - 1.7)}">${it.text}</div>`;
+    else if (it.t === 'blet') h += `<div class="sh-blet" style="left:${mm(it.x)};top:${mm(it.y)}">${it.text}</div>`;
     else if (it.t === 'fillhead') {
       h += `<div class="sh-num fh" style="left:${mm(it.x - 1.2)};top:${mm(it.y - 2)};width:6mm">${it.text}</div>`;
       for (let d = 0; d < 10; d++) h += `<div class="sh-dig" style="left:${mm(it.digitsX + d * it.pitch - 1.5)};top:${mm(it.y - 1.4)}">${d}</div>`;
@@ -110,6 +134,8 @@ function renderSheet(exam, vi, student, opts = {}) {
     const filled = opts.key && isKeyBubble(qs[b.q], b);
     h += `<div class="bub ${b.kind}${filled ? ' key' : ''}" style="left:${mm(b.x - b.r)};top:${mm(b.y - b.r)};width:${mm(d)};height:${mm(d)}">${b.kind === 'mc' ? b.label : ''}</div>`;
   }
+  const digits = q => q.answer.replace(/[^0-9]/g, '');
+  for (const b of L.boxes) h += `<div class="wbox" style="left:${mm(b.x)};top:${mm(b.y)};width:${mm(b.w)};height:${mm(b.h)}">${opts.key ? digits(qs[b.q])[b.letter] : ''}</div>`;
   h += `<div class="sh-foot" style="left:18mm;top:203mm;width:112mm">${esc(exam.id)} · хувилбар ${vi + 1} · ${qs.length} даалгавар${L.overflow ? ' · <b style="color:red">БАГТААГҮЙ!</b>' : ''}</div>`;
   h += `</div>`;
   return h;

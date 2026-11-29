@@ -3260,7 +3260,8 @@ window.DEFAULT_BANK = {
      "g10-s22-v4"
     ]
    ],
-   "builtin": true
+   "builtin": true,
+   "fillMode": "write"
   },
   {
    "id": "phys11",
@@ -3366,7 +3367,8 @@ window.DEFAULT_BANK = {
      "g11-s22-v4"
     ]
    ],
-   "builtin": true
+   "builtin": true,
+   "fillMode": "write"
   }
  ]
 };

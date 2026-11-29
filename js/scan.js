@@ -92,7 +92,7 @@ const OMR = {
       const pts = [c[a], c[b], c[d], c[e]];
       const ns = pts.map(p => p.n);
       const ar = Math.max(...ns) / Math.min(...ns);
-      if (ar > 3.2) continue;
+      if (ar > 6) continue;
       const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4, cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4;
       pts.sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx));
       // гүдгэр эсэх
@@ -115,7 +115,8 @@ const OMR = {
       const expect = Math.max(A, B) / ((SHEET.M[3][1] - SHEET.M[0][1]) / SHEET.MARK);
       const sizeErr = Math.abs(Math.log(markPx / expect));
       if (sizeErr > 0.7) continue;
-      const score = Math.abs(asp - ASP) * 3 + opp + (ar - 1) * 0.3 + sizeErr - Math.log(markPx) * 0.05;
+      const quadArea = A * B;
+      const score = Math.abs(asp - ASP) * 3 + opp * 0.6 + Math.log(ar) * 0.3 + sizeErr - Math.log(quadArea / (this._W * this._H)) * 0.6;
       if (!best || score < best.score) best = { pts, score, A, B };
     }
     return best;
@@ -170,6 +171,7 @@ const OMR = {
   process(img, opts = {}) {
     const G = this.toGray(img);
     const I = this.integral(G.g, G.w, G.h);
+    this._W = G.w; this._H = G.h;
     const comps = this.findMarkers(G, I);
     if (comps.length < 4) return { ok: false, error: 'Булангийн 4 хар тэмдэг олдсонгүй', G };
     const quad = this.pickQuad(comps);
@@ -209,7 +211,7 @@ const OMR = {
     const exam = DB.exam(qr.examId);
     if (!exam) return { ok: false, error: `Энэ төхөөрөмжид "${qr.examId}" шалгалт алга. Тохиргоо → Өгөгдөл импортлох.`, G, qr };
     const qs = DB.variantQuestions(exam, qr.variant - 1);
-    const L = sheetLayout(qs);
+    const L = sheetLayout(qs, exam, qr.mode);
     const pxmm = quad.B / (SHEET.M[3][1] - SHEET.M[0][1]);
     const winR = Math.max(4, Math.round(pxmm * 5));
     const marks = [];
@@ -228,11 +230,79 @@ const OMR = {
       const [cx, cy] = H(b.x, b.y);
       marks.push(Object.assign({}, b, { f: tot ? dark / tot : 0, cx, cy, pr: b.r * pxmm }));
     }
-    const answers = this.decide(qs, marks);
-    return { ok: true, qr, exam, variant: qr.variant, questions: qs, answers, marks, corners, G, H };
+    const boxes = L.boxes.map(bx => this.readBox(G, H, bx, pxmm));
+    const answers = this.decide(qs, marks, boxes);
+    const lowConf = boxes.filter(b => !b.blank && b.p < this.DIGIT_CONF).map(b => b.q + ':' + b.letter);
+    // Сурагчийн код: QR-д байвал түүнийг, үгүй бол гараар бичсэн 4 цифрийг уншина
+    let code = qr.code, codeSrc = 'qr', codeLow = false, codeBoxes = [], codeRaw = '', codeCands = [];
+    if (!code) {
+      codeBoxes = L.codeBoxes.map(bx => this.readBox(G, H, bx, pxmm));
+      const m = this.matchCode(codeBoxes);
+      code = m.code; codeSrc = 'hand'; codeLow = m.low; codeRaw = m.raw; codeCands = m.cands;
+    }
+    return { ok: true, qr, exam, variant: qr.variant, questions: qs, answers, marks, boxes, lowConf, corners, G, H,
+      code, codeSrc, codeLow, codeBoxes, codeRaw, codeCands };
   },
 
-  decide(qs, marks) {
+  /* Гараар бичсэн кодыг бүртгэлтэй кодуудтай магадлалаар тулгах */
+  matchCode(boxes) {
+    const raw = boxes.map(b => b.blank ? '_' : String(b.d)).join('');
+    const known = DB.data.students.map(s => s.code).filter(c => /^\d{4}$/.test(c));
+    if (raw === '____') return { code: '', raw, low: true, cands: [] };
+    if (!known.length) return { code: raw.includes('_') ? '' : raw, raw, low: raw.includes('_') || boxes.some(b => !b.blank && b.p < this.DIGIT_CONF), cands: [] };
+    const sc = known.map(c => {
+      let ll = 0, minp = 1;
+      boxes.forEach((b, i) => { const p = b.blank ? 0.01 : Math.max(1e-6, b.probs[+c[i]]); ll += Math.log(p); minp = Math.min(minp, p); });
+      return { code: c, ll, minp };
+    }).sort((a, b) => b.ll - a.ll);
+    const best = sc[0], second = sc[1];
+    const margin = second ? best.ll - second.ll : 99;
+    const low = !(margin > Math.log(30) && best.minp > 0.02);
+    return { code: best.code, raw, low, cands: sc.slice(0, 5).map(x => x.code) };
+  },
+
+  DIGIT_CONF: 0.85,
+  N: 40,
+  gray(G, u, v) { // bilinear
+    const x = Math.max(0, Math.min(G.w - 1.001, u)), y = Math.max(0, Math.min(G.h - 1.001, v));
+    const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, w = G.w, g = G.g, i = y0 * w + x0;
+    return (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + w] * (1 - fx) + g[i + w + 1] * fx) * fy;
+  },
+  /* Гараар бичсэн нүдийг уншиж цифр таних */
+  readBox(G, H, bx, pxmm) {
+    const N = this.N, inset = 0.75;
+    // цаасны гэрэлтэлт: нүдний гадна талын хүрээн дээрх цэгүүдийн медиан
+    const ring = [];
+    const o = 1.0;
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
+      for (const [sx, sy] of [[bx.x - o + (bx.w + 2 * o) * t, bx.y - o], [bx.x - o + (bx.w + 2 * o) * t, bx.y + bx.h + o],
+                              [bx.x - o, bx.y - o + (bx.h + 2 * o) * t], [bx.x + bx.w + o, bx.y - o + (bx.h + 2 * o) * t]]) {
+        const [u, v] = H(sx, sy); ring.push(this.gray(G, u, v));
+      }
+    }
+    ring.sort((a, b) => a - b);
+    const bg = Math.max(40, ring[Math.floor(ring.length * 0.6)]);
+    const iw = bx.w - 2 * inset, ih = bx.h - 2 * inset, side = Math.max(iw, ih);
+    const cx = bx.x + bx.w / 2, cy = bx.y + bx.h / 2;
+    const ink = new Float32Array(N * N), crop = new Uint8ClampedArray(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const sx = cx - side / 2 + side * (i + 0.5) / N, sy = cy - side / 2 + side * (j + 0.5) / N;
+      const [u, v] = H(sx, sy);
+      const g = this.gray(G, u, v);
+      crop[j * N + i] = Math.min(255, g / bg * 235);
+      if (Math.abs(sx - cx) > iw / 2 || Math.abs(sy - cy) > ih / 2) continue;
+      ink[j * N + i] = Math.max(0, Math.min(1, (bg * 0.86 - g) / (bg * 0.42)));
+    }
+    const x = DIGIT.normalize(ink, N);
+    const [ux, vy] = H(cx, cy);
+    const quad = [[bx.x, bx.y], [bx.x + bx.w, bx.y], [bx.x + bx.w, bx.y + bx.h], [bx.x, bx.y + bx.h]].map(([a, b]) => H(a, b));
+    if (!x) return { q: bx.q, letter: bx.letter, blank: true, d: null, p: 1, crop, cx: ux, cy: vy, quad, pr: pxmm };
+    const r = DIGIT.predict(x);
+    return { q: bx.q, letter: bx.letter, blank: false, d: r.d, p: r.p, probs: r.probs, crop, norm: x, cx: ux, cy: vy, quad, pr: pxmm };
+  },
+
+  decide(qs, marks, boxes = []) {
     const T = this.FILL_T;
     const pick = arr => {
       const s = arr.slice().sort((a, b) => b.f - a.f);
@@ -250,6 +320,11 @@ const OMR = {
       }
       const n = fillLetterCount(q);
       let s = '';
+      const bs = boxes.filter(b => b.q === qi);
+      if (bs.length) {
+        for (let li = 0; li < n; li++) { const b = bs.find(x => x.letter === li); s += b && !b.blank ? String(b.d) : '_'; }
+        return s;
+      }
       for (let li = 0; li < n; li++) {
         const r = pick(mine.filter(m => m.letter === li));
         r.sel.forEach(m => m.on = true);
@@ -276,6 +351,17 @@ const OMR = {
     }
     if (!res.ok) return;
     const qs = res.questions;
+    for (const b of [...(res.boxes || []), ...(res.codeBoxes || [])]) {
+      const low = !b.blank && b.p < this.DIGIT_CONF;
+      const want = b.q >= 0 ? qs[b.q].answer.replace(/[^0-9]/g, '')[b.letter] : null;
+      c.strokeStyle = b.blank ? '#9ca3af' : low ? '#f59e0b' : want == null ? '#2563eb' : (String(b.d) === want ? '#16a34a' : '#dc2626');
+      c.lineWidth = 3;
+      c.beginPath(); b.quad.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke();
+      if (!b.blank) {
+        c.font = `bold ${Math.round(b.pr * 4)}px Arial`; c.fillStyle = c.strokeStyle;
+        c.fillText(String(b.d), b.quad[1][0] + 2, b.quad[1][1] + b.pr * 3);
+      }
+    }
     for (const m of res.marks) {
       const q = qs[m.q];
       const isKey = isKeyBubble(q, m);

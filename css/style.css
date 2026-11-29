@@ -110,7 +110,7 @@ table.t td.c, table.t th.c { text-align: center; }
 canvas.ov { width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #eee; }
 .ans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
 .ans { border: 1px solid var(--line); border-radius: 7px; padding: 5px 6px; text-align: center; cursor: pointer; font-size: 13px; background: #fff; }
-.ans b { display: block; font-size: 16px; font-family: Consolas, monospace; letter-spacing: 1px; }
+.ans b { display: block; font-size: 16px; font-family: Consolas, monospace; letter-spacing: 1px; word-break: break-all; }
 .ans.ok { border-color: #86efac; background: #f0fdf4; }
 .ans.no { border-color: #fca5a5; background: #fef2f2; }
 .ans.part { border-color: #fcd34d; background: #fffbeb; }
@@ -132,3 +132,7 @@ body.show-print #printRoot .page { box-shadow: 0 4px 18px rgba(0,0,0,.18); }
   .card { padding: 12px; }
   table.t { font-size: 13px; }
 }
+
+.sync-dot { font-size: 13px; padding: 3px 8px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
+.sync-dot:empty { display: none; }
+.sync-dot.idle { background: #16a34a; } .sync-dot.busy { background: #2563eb; } .sync-dot.err { background: #dc2626; } .sync-dot.login { background: #d97706; }
