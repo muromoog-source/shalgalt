@@ -181,20 +181,26 @@ function questionHtml(q, n) {
 }
 
 function materialHeader(exam, vi, student) {
-  const sch = DB.data.settings.school;
+  const S = DB.data.settings, sch = S.school;
   const max = DB.variantQuestions(exam, vi).reduce((a, q) => a + (+q.points || 0), 0);
-  return `<div class="m-head">
-    <div class="m-top"><span>${esc(sch || '')}</span><span>Хугацаа: ${exam.duration || 40} мин · Нийт ${fmtNum(max)} оноо</span></div>
+  const approve = S.approver ? `<div class="m-approve">
+      <div class="m-stamp">Тамга</div>
+      <div class="m-ap-t"><b>БАТЛАВ.</b>${S.approverTitle ? `<div>${esc(S.approverTitle)}</div>` : ''}
+        <div class="m-sig"><span class="m-line"></span>${esc(S.approver)}</div></div>
+    </div>` : '';
+  return `${approve || sch ? `<div class="m-top-row"><div class="m-school">${esc(sch || '')}</div>${approve}</div>` : ''}
+  <div class="m-head">
+    <div class="m-top"><span>Хугацаа: ${exam.duration || 40} мин</span><span>Нийт ${fmtNum(max)} оноо</span></div>
     <div class="m-title">${esc(exam.name)}</div>
     <div class="m-sub"><span class="m-var">Хувилбар ${vi + 1}</span>
       <span>Код: <b>${student ? esc(student.code) : '__________'}</b></span>
       <span>Анги: <b>${student ? esc(student.cls) : '______'}</b></span></div>
-    <div class="m-note">Сонгох даалгаврын зөв хариултыг, нөхөх даалгаврын цифрүүдийг сүүлийн хуудасны хариултын хуудсанд буддаг.</div>
+    <div class="m-note">${isWriteMode(exam) ? 'Сонгох даалгаврын хариултыг будаж, нөхөх даалгаврын хариултын цифрийг хариултын хуудасны нүдэнд бичнэ.' : 'Сонгох даалгаврын хариулт, нөхөх даалгаврын цифрүүдийг хариултын хуудсанд будна.'}</div>
   </div>`;
 }
 
 /* Контейнер дотор хуудсуудыг үүсгэж, DOM-оор хэмжин хуваана */
-function appendMaterial(root, exam, vi, student) {
+function appendMaterial(root, exam, vi, student, withSheet = true) {
   const qs = DB.variantQuestions(exam, vi);
   const pages = [];
   const newPage = () => {
@@ -216,7 +222,7 @@ function appendMaterial(root, exam, vi, student) {
     }
   });
   pages.forEach((p, i) => {
-    p.querySelector('.m-foot').textContent = `Хувилбар ${vi + 1} · ${i + 1}/${pages.length + 1}`;
+    p.querySelector('.m-foot').textContent = `Хувилбар ${vi + 1} · ${i + 1}/${pages.length + (withSheet ? 1 : 0)}`;
   });
   return pages.length;
 }

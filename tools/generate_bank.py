@@ -16,7 +16,12 @@ os.makedirs(IMG, exist_ok=True)
 
 LET = "ABCDE"
 QUESTIONS = []
-EXAMS = {10: [[], [], [], []], 11: [[], [], [], []]}
+EXAMS = {}
+SET = ""   # "" = үндсэн багц, "b" = Б багц
+
+
+def ex_list(grade):
+    return EXAMS.setdefault((grade, SET), [[], [], [], []])
 
 
 # ----------------------------------------------------------------- helpers
@@ -43,14 +48,14 @@ def add_mc(grade, slot, var, topic, text, correct, distractors, image="", points
         if len(opts) == 5:
             break
     assert len(opts) == 5, (grade, slot, var, opts)
-    rnd = random.Random("%d-%d-%d" % (grade, slot, var))
+    rnd = random.Random("%d-%d-%d%s" % (grade, slot, var, SET))
     rnd.shuffle(opts)
     ans = LET[opts.index(correct)]
-    qid = "g%d-s%02d-v%d" % (grade, slot, var + 1)
+    qid = "g%d%s-s%02d-v%d" % (grade, SET, slot, var + 1)
     QUESTIONS.append(dict(id=qid, grade=grade, topic=topic, type="mc", text=text,
                           options=opts, answer=ans, points=points, image=image,
-                          variant=var + 1, slot=slot))
-    EXAMS[grade][var].append(qid)
+                          variant=var + 1, slot=slot, set=SET))
+    ex_list(grade)[var].append(qid)
 
 
 def add_fill(grade, slot, var, topic, text, answer, image="", points=3):
@@ -63,11 +68,11 @@ def add_fill(grade, slot, var, topic, text, answer, image="", points=3):
         assert len(b) == len(g) and g.isdigit(), (grade, slot, var, b, g)
     letters = "".join(blanks)
     assert letters == "abcdefghijklmnop"[:len(letters)], letters
-    qid = "g%d-s%02d-v%d" % (grade, slot, var + 1)
+    qid = "g%d%s-s%02d-v%d" % (grade, SET, slot, var + 1)
     QUESTIONS.append(dict(id=qid, grade=grade, topic=topic, type="fill", text=text,
                           options=[], answer=answer, points=points, image=image,
-                          variant=var + 1, slot=slot))
-    EXAMS[grade][var].append(qid)
+                          variant=var + 1, slot=slot, set=SET))
+    ex_list(grade)[var].append(qid)
 
 
 def num_opts(correct, wrongs, unit, nd=3):
@@ -697,13 +702,21 @@ for v, (m, t0) in enumerate([(0.5, 20), (1, 50), (2, 40), (0.2, 0)]):
              "<br>1) 100 °C хүртэл халаахад Q<sub>1</sub> = %s кЖ<br>2) Ууршуулахад Q<sub>2</sub> = %s кЖ"
              % (t0, fmt(m), b[0], b[1]), "%d,%d" % (q1, q2))
 
+exec(open(os.path.join(ROOT, 'tools', 'bank_set_b.py'), encoding='utf-8').read())
+
 # =================================================================== гаралт
 exams = []
-for g, name in [(10, "Физик 10-р анги — Дулаан (40 мин)"), (11, "Физик 11-р анги — Молекул физик, термодинамик (40 мин)")]:
-    exams.append(dict(id="phys%d" % g, name=name, grade=g, subject="Физик", duration=40,
-                      variants=EXAMS[g], builtin=True, fillMode="write"))
+for g, st, name in [(10, "", "Физик 10-р анги — Дулаан (40 мин)"), (11, "", "Физик 11-р анги — Молекул физик, термодинамик (40 мин)"),
+                    (10, "b", "Физик 10-р анги — Дулаан (40 мин) · Б"), (11, "b", "Физик 11-р анги — Молекул физик, термодинамик (40 мин) · Б")]:
+    exams.append(dict(id="phys%d%s" % (g, st), name=name, grade=g, subject="Физик", duration=40,
+                      variants=EXAMS[(g, st)], builtin=True, fillMode="write"))
 
-bank = dict(version=1, questions=QUESTIONS, exams=exams)
+# «Б» багц сайтад орохгүй — зөвхөн хэвлэх PDF-д (tools/make_pdf_b.js) зориулж тусад нь хадгална
+with open(os.path.join(ROOT, "tools", "bank_b.json"), "w", encoding="utf-8") as f:
+    json.dump(dict(questions=[q for q in QUESTIONS if q["set"] == "b"], exams=[e for e in exams if e["id"].endswith("b")]), f, ensure_ascii=False)
+QUESTIONS[:] = [q for q in QUESTIONS if q["set"] != "b"]
+exams = [e for e in exams if not e["id"].endswith("b")]
+bank = dict(version=2, questions=QUESTIONS, exams=exams)
 with open(os.path.join(ROOT, "data", "bank.js"), "w", encoding="utf-8") as f:
     f.write("// Автоматаар үүсгэсэн: tools/generate_bank.py\nwindow.DEFAULT_BANK = ")
     json.dump(bank, f, ensure_ascii=False, indent=1)
@@ -729,7 +742,7 @@ def q_rows(qs):
     for q in qs:
         o = q["options"] + [""] * (5 - len(q["options"]))
         rows.append([q["grade"], q["topic"], "сонгох" if q["type"] == "mc" else "нөхөх", q["text"], *o, q["answer"],
-                     q["points"], q["image"], q["variant"], EXAMS[q["grade"]][q["variant"] - 1].index(q["id"]) + 1])
+                     q["points"], q["image"], q["variant"], EXAMS[(q["grade"], q["set"])][q["variant"] - 1].index(q["id"]) + 1])
     return rows
 
 
@@ -737,7 +750,7 @@ wb = Workbook()
 ws = wb.active
 ws.title = "Асуултууд"
 ws.append(HDR)
-for r in q_rows(sorted(QUESTIONS, key=lambda q: (q["grade"], q["variant"], q["slot"]))):
+for r in q_rows(sorted(QUESTIONS, key=lambda q: (q["set"], q["grade"], q["variant"], q["slot"]))):
     ws.append(r)
 style_header(ws, len(HDR))
 for col, wdt in zip("ABCDEFGHIJKLMN", [6, 18, 9, 70, 16, 16, 16, 16, 16, 10, 6, 22, 9, 8]):
@@ -801,4 +814,4 @@ for cls, studs in sample.items():
     ws.column_dimensions["C"].width = 18
 wb.save(os.path.join(ROOT, "templates", "suragchid_zagvar.xlsx"))
 
-print("Асуулт:", len(QUESTIONS), " 10-р:", [len(x) for x in EXAMS[10]], " 11-р:", [len(x) for x in EXAMS[11]])
+print("Сайтад:", len(QUESTIONS), "асуулт,", len(exams), "шалгалт")

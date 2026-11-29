@@ -25,6 +25,11 @@ create policy "docs_insert_own" on public.docs for insert to authenticated with 
 create policy "docs_update_own" on public.docs for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 create policy "docs_delete_own" on public.docs for delete to authenticated using (owner = auth.uid());
 
+
+-- Эрх олгох (шинэ Supabase төслүүд хүснэгтэд автоматаар эрх өгдөггүй тул заавал)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.docs to authenticated;
+
 -- updated_at-ийг серверийн цагаар тогтооно (төхөөрөмжүүдийн цаг зөрөхөөс сэргийлнэ)
 create or replace function public.docs_touch() returns trigger
 language plpgsql as $$

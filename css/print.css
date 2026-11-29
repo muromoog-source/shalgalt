@@ -84,3 +84,13 @@
 .a4x2 { width: 297mm; height: 210mm; display: flex; background: #fff; position: relative; overflow: hidden; }
 .a4x2 > .page { flex: none; width: 148.5mm; }
 .a4x2 > .page + .page::before { content: ""; position: absolute; left: 0; top: 4mm; bottom: 4mm; border-left: .2mm dashed #aaa; }
+
+/* Батлах хэсэг (баруун дээд буланд, тамга дарах зайтай) */
+.m-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 4mm; margin-bottom: 2mm; font-family: Arial, sans-serif; }
+.m-school { font-size: 8pt; color: #222; padding-top: 1mm; }
+.m-approve { position: relative; width: 56mm; height: 21mm; flex: none; }
+.m-ap-t { position: absolute; right: 0; top: 0; width: 40mm; font-size: 8pt; line-height: 1.35; text-align: left; }
+.m-ap-t b { font-size: 9pt; letter-spacing: .3mm; }
+.m-sig { margin-top: 5mm; white-space: nowrap; }
+.m-line { display: inline-block; width: 17mm; border-bottom: .25mm solid #000; margin-right: 1.5mm; }
+.m-stamp { position: absolute; left: 0; top: 0; width: 21mm; height: 21mm; border: .25mm dashed #bbb; border-radius: 50%; display: grid; place-items: center; font-size: 6.5pt; color: #bbb; }

@@ -37,7 +37,7 @@ const App = {
   classOptions(sel, all) {
     return (all ? `<option value="">${all}</option>` : '') + DB.classes().map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
   },
-  setPageSize(sz) { $('#pageSize').textContent = `@page { size: ${sz}; margin: ${sz.startsWith('A5') ? 0 : '12mm'}; }`; }
+  setPageSize(sz, margin = '0') { $('#pageSize').textContent = `@page { size: ${sz}; margin: ${margin}; }`; }
 };
 
 const Pages = {};
@@ -622,7 +622,7 @@ async function buildPrint(st) {
     for (const vi of vlist) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
   } else if (st.mode === 'variant') {
     for (const vi of vlist) {
-      pages += appendMaterial(root, e, vi, null);
+      pages += appendMaterial(root, e, vi, null, st.withSheet);
       if (st.withSheet) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
     }
   } else if (st.mode === 'class' || st.mode === 'sheets') {
@@ -636,7 +636,7 @@ async function buildPrint(st) {
       const qs = DB.variantQuestions(e, vi);
       root.insertAdjacentHTML('beforeend', `<div class="page plain"><h2>Түлхүүр — ${esc(e.name)} · Хувилбар ${vi + 1}</h2>
         <div class="keygrid">${qs.map((q, i) => `<div><b>${i + 1}.</b> ${q.type === 'mc' ? q.answer : esc(q.answer)} <span style="color:#777">(${fmtNum(+q.points)})</span></div>`).join('')}</div>
-        <p style="font-size:8pt;color:#555">Нийт ${fmtNum(qs.reduce((a, q) => a + +q.points, 0))} оноо. Дараагийн хуудас: зөв хариултыг будсан хуудас (гар аргаар шалгахад, тунгалаг цаасан дээр хэвлэж болно).</p></div>`);
+        <p style="font-size:8pt;color:#555">Нийт ${fmtNum(qs.reduce((a, q) => a + +q.points, 0))} оноо. Нөхөх даалгаврын хариулт: таслалаар тусгаарласан хэсэг бүр оноог тэнцүү хуваана.</p></div>`);
       root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null, { key: true }));
       pages += 2;
     }
@@ -916,7 +916,7 @@ Pages.analysis = v => {
 
   $('#anE').onchange = ev => { st.exam = ev.target.value; st.cls = ''; st.variant = 0; App.refresh(); };
   $('#anC').onchange = ev => { st.cls = ev.target.value; App.refresh(); };
-  $('#anP').onclick = () => { App.setPageSize('A4 portrait'); document.body.classList.add('print-view'); setTimeout(() => window.print(), 200); };
+  $('#anP').onclick = () => { App.setPageSize('A4 portrait', '12mm'); document.body.classList.add('print-view'); setTimeout(() => window.print(), 200); };
   $('#anX').onclick = () => exportAnalysis(e, all, classes);
   if (!rows.length) return;
 
@@ -1006,6 +1006,8 @@ Pages.settings = v => {
   <div class="card"><h3>Ерөнхий</h3><div class="row">
     <label class="f grow">Сургуулийн нэр (хуудсан дээр хэвлэгдэнэ)<input type="text" id="sS" value="${esc(S.school)}"></label>
     <label class="f grow">Багш<input type="text" id="sT" value="${esc(S.teacher)}"></label></div>
+    <div class="row" style="margin-top:10px"><label class="f grow">Батлах хүн (материалын баруун дээд буланд, хоосон бол гарахгүй)<input type="text" id="sAp" value="${esc(S.approver || '')}" placeholder="М.Баянбулаг"></label>
+    <label class="f grow">Батлах хүний албан тушаал (заавал биш)<input type="text" id="sApT" value="${esc(S.approverTitle || '')}" placeholder="Сургалтын менежер"></label></div>
     <div class="row" style="margin-top:10px"><label class="f">Амжилтын босго (%)<input type="number" id="sP" value="${S.passPct}" style="width:90px"></label>
     <label class="f">Чанарын босго (%)<input type="number" id="sQ" value="${S.qualityPct}" style="width:90px"></label>
     <label class="chk"><input type="checkbox" id="sN" ${S.printNames ? 'checked' : ''}> Хариултын хуудсанд нэрийг анхдагчаар хэвлэх</label></div>
@@ -1028,7 +1030,7 @@ Pages.settings = v => {
     <button class="btn bad" id="delRes">Бүх үр дүнг устгах</button>
     <button class="btn bad" id="delAll">Бүх өгөгдлийг устгах</button></div></div>`;
   $('#sOk').onclick = () => {
-    Object.assign(S, { school: $('#sS').value.trim(), teacher: $('#sT').value.trim(), passPct: +$('#sP').value || 60, qualityPct: +$('#sQ').value || 70, printNames: $('#sN').checked });
+    Object.assign(S, { approver: $('#sAp').value.trim(), approverTitle: $('#sApT').value.trim(), school: $('#sS').value.trim(), teacher: $('#sT').value.trim(), passPct: +$('#sP').value || 60, qualityPct: +$('#sQ').value || 70, printNames: $('#sN').checked });
     DB.save(); toast('Хадгаллаа');
   };
   const sbAuth = () => {

@@ -1,6 +1,6 @@
 // Автоматаар үүсгэсэн: tools/generate_bank.py
 window.DEFAULT_BANK = {
- "version": 1,
+ "version": 2,
  "questions": [
   {
    "id": "g10-s01-v1",
@@ -19,7 +19,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 1
+   "slot": 1,
+   "set": ""
   },
   {
    "id": "g10-s01-v2",
@@ -38,7 +39,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 1
+   "slot": 1,
+   "set": ""
   },
   {
    "id": "g10-s01-v3",
@@ -57,7 +59,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 1
+   "slot": 1,
+   "set": ""
   },
   {
    "id": "g10-s01-v4",
@@ -76,7 +79,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 1
+   "slot": 1,
+   "set": ""
   },
   {
    "id": "g10-s02-v1",
@@ -95,7 +99,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s02_v1.svg",
    "variant": 1,
-   "slot": 2
+   "slot": 2,
+   "set": ""
   },
   {
    "id": "g10-s02-v2",
@@ -114,7 +119,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s02_v2.svg",
    "variant": 2,
-   "slot": 2
+   "slot": 2,
+   "set": ""
   },
   {
    "id": "g10-s02-v3",
@@ -133,7 +139,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s02_v3.svg",
    "variant": 3,
-   "slot": 2
+   "slot": 2,
+   "set": ""
   },
   {
    "id": "g10-s02-v4",
@@ -152,7 +159,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s02_v4.svg",
    "variant": 4,
-   "slot": 2
+   "slot": 2,
+   "set": ""
   },
   {
    "id": "g10-s03-v1",
@@ -171,7 +179,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 3
+   "slot": 3,
+   "set": ""
   },
   {
    "id": "g10-s03-v2",
@@ -190,7 +199,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 3
+   "slot": 3,
+   "set": ""
   },
   {
    "id": "g10-s03-v3",
@@ -209,7 +219,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 3
+   "slot": 3,
+   "set": ""
   },
   {
    "id": "g10-s03-v4",
@@ -228,7 +239,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 3
+   "slot": 3,
+   "set": ""
   },
   {
    "id": "g10-s04-v1",
@@ -247,7 +259,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 4
+   "slot": 4,
+   "set": ""
   },
   {
    "id": "g10-s04-v2",
@@ -266,7 +279,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 4
+   "slot": 4,
+   "set": ""
   },
   {
    "id": "g10-s04-v3",
@@ -285,7 +299,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 4
+   "slot": 4,
+   "set": ""
   },
   {
    "id": "g10-s04-v4",
@@ -304,7 +319,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 4
+   "slot": 4,
+   "set": ""
   },
   {
    "id": "g10-s05-v1",
@@ -323,7 +339,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 5
+   "slot": 5,
+   "set": ""
   },
   {
    "id": "g10-s05-v2",
@@ -342,7 +359,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 5
+   "slot": 5,
+   "set": ""
   },
   {
    "id": "g10-s05-v3",
@@ -361,7 +379,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 5
+   "slot": 5,
+   "set": ""
   },
   {
    "id": "g10-s05-v4",
@@ -380,7 +399,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 5
+   "slot": 5,
+   "set": ""
   },
   {
    "id": "g10-s06-v1",
@@ -399,7 +419,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 6
+   "slot": 6,
+   "set": ""
   },
   {
    "id": "g10-s06-v2",
@@ -418,7 +439,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 6
+   "slot": 6,
+   "set": ""
   },
   {
    "id": "g10-s06-v3",
@@ -437,7 +459,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 6
+   "slot": 6,
+   "set": ""
   },
   {
    "id": "g10-s06-v4",
@@ -456,7 +479,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 6
+   "slot": 6,
+   "set": ""
   },
   {
    "id": "g10-s07-v1",
@@ -475,7 +499,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 7
+   "slot": 7,
+   "set": ""
   },
   {
    "id": "g10-s07-v2",
@@ -494,7 +519,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 7
+   "slot": 7,
+   "set": ""
   },
   {
    "id": "g10-s07-v3",
@@ -513,7 +539,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 7
+   "slot": 7,
+   "set": ""
   },
   {
    "id": "g10-s07-v4",
@@ -532,7 +559,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 7
+   "slot": 7,
+   "set": ""
   },
   {
    "id": "g10-s08-v1",
@@ -551,7 +579,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 8
+   "slot": 8,
+   "set": ""
   },
   {
    "id": "g10-s08-v2",
@@ -570,7 +599,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 8
+   "slot": 8,
+   "set": ""
   },
   {
    "id": "g10-s08-v3",
@@ -589,7 +619,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 8
+   "slot": 8,
+   "set": ""
   },
   {
    "id": "g10-s08-v4",
@@ -608,7 +639,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 8
+   "slot": 8,
+   "set": ""
   },
   {
    "id": "g10-s09-v1",
@@ -627,7 +659,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s09_v1.svg",
    "variant": 1,
-   "slot": 9
+   "slot": 9,
+   "set": ""
   },
   {
    "id": "g10-s09-v2",
@@ -646,7 +679,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s09_v2.svg",
    "variant": 2,
-   "slot": 9
+   "slot": 9,
+   "set": ""
   },
   {
    "id": "g10-s09-v3",
@@ -665,7 +699,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s09_v3.svg",
    "variant": 3,
-   "slot": 9
+   "slot": 9,
+   "set": ""
   },
   {
    "id": "g10-s09-v4",
@@ -684,7 +719,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s09_v4.svg",
    "variant": 4,
-   "slot": 9
+   "slot": 9,
+   "set": ""
   },
   {
    "id": "g10-s10-v1",
@@ -703,7 +739,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 10
+   "slot": 10,
+   "set": ""
   },
   {
    "id": "g10-s10-v2",
@@ -722,7 +759,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 10
+   "slot": 10,
+   "set": ""
   },
   {
    "id": "g10-s10-v3",
@@ -741,7 +779,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 10
+   "slot": 10,
+   "set": ""
   },
   {
    "id": "g10-s10-v4",
@@ -760,7 +799,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 10
+   "slot": 10,
+   "set": ""
   },
   {
    "id": "g10-s11-v1",
@@ -779,7 +819,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 11
+   "slot": 11,
+   "set": ""
   },
   {
    "id": "g10-s11-v2",
@@ -798,7 +839,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 11
+   "slot": 11,
+   "set": ""
   },
   {
    "id": "g10-s11-v3",
@@ -817,7 +859,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 11
+   "slot": 11,
+   "set": ""
   },
   {
    "id": "g10-s11-v4",
@@ -836,7 +879,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 11
+   "slot": 11,
+   "set": ""
   },
   {
    "id": "g10-s12-v1",
@@ -855,7 +899,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s12_v1.svg",
    "variant": 1,
-   "slot": 12
+   "slot": 12,
+   "set": ""
   },
   {
    "id": "g10-s12-v2",
@@ -874,7 +919,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s12_v2.svg",
    "variant": 2,
-   "slot": 12
+   "slot": 12,
+   "set": ""
   },
   {
    "id": "g10-s12-v3",
@@ -893,7 +939,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s12_v3.svg",
    "variant": 3,
-   "slot": 12
+   "slot": 12,
+   "set": ""
   },
   {
    "id": "g10-s12-v4",
@@ -912,7 +959,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s12_v4.svg",
    "variant": 4,
-   "slot": 12
+   "slot": 12,
+   "set": ""
   },
   {
    "id": "g10-s13-v1",
@@ -931,7 +979,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 13
+   "slot": 13,
+   "set": ""
   },
   {
    "id": "g10-s13-v2",
@@ -950,7 +999,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 13
+   "slot": 13,
+   "set": ""
   },
   {
    "id": "g10-s13-v3",
@@ -969,7 +1019,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 13
+   "slot": 13,
+   "set": ""
   },
   {
    "id": "g10-s13-v4",
@@ -988,7 +1039,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 13
+   "slot": 13,
+   "set": ""
   },
   {
    "id": "g10-s14-v1",
@@ -1007,7 +1059,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 14
+   "slot": 14,
+   "set": ""
   },
   {
    "id": "g10-s14-v2",
@@ -1026,7 +1079,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 14
+   "slot": 14,
+   "set": ""
   },
   {
    "id": "g10-s14-v3",
@@ -1045,7 +1099,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 14
+   "slot": 14,
+   "set": ""
   },
   {
    "id": "g10-s14-v4",
@@ -1064,7 +1119,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 14
+   "slot": 14,
+   "set": ""
   },
   {
    "id": "g10-s15-v1",
@@ -1083,7 +1139,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s15_v1.svg",
    "variant": 1,
-   "slot": 15
+   "slot": 15,
+   "set": ""
   },
   {
    "id": "g10-s15-v2",
@@ -1102,7 +1159,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 15
+   "slot": 15,
+   "set": ""
   },
   {
    "id": "g10-s15-v3",
@@ -1121,7 +1179,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 15
+   "slot": 15,
+   "set": ""
   },
   {
    "id": "g10-s15-v4",
@@ -1140,7 +1199,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 15
+   "slot": 15,
+   "set": ""
   },
   {
    "id": "g10-s16-v1",
@@ -1159,7 +1219,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 16
+   "slot": 16,
+   "set": ""
   },
   {
    "id": "g10-s16-v2",
@@ -1178,7 +1239,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 16
+   "slot": 16,
+   "set": ""
   },
   {
    "id": "g10-s16-v3",
@@ -1197,7 +1259,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 16
+   "slot": 16,
+   "set": ""
   },
   {
    "id": "g10-s16-v4",
@@ -1216,7 +1279,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 16
+   "slot": 16,
+   "set": ""
   },
   {
    "id": "g10-s17-v1",
@@ -1235,7 +1299,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 17
+   "slot": 17,
+   "set": ""
   },
   {
    "id": "g10-s17-v2",
@@ -1254,7 +1319,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 17
+   "slot": 17,
+   "set": ""
   },
   {
    "id": "g10-s17-v3",
@@ -1273,7 +1339,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 17
+   "slot": 17,
+   "set": ""
   },
   {
    "id": "g10-s17-v4",
@@ -1292,7 +1359,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 17
+   "slot": 17,
+   "set": ""
   },
   {
    "id": "g10-s18-v1",
@@ -1311,7 +1379,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s18_v1.svg",
    "variant": 1,
-   "slot": 18
+   "slot": 18,
+   "set": ""
   },
   {
    "id": "g10-s18-v2",
@@ -1330,7 +1399,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 18
+   "slot": 18,
+   "set": ""
   },
   {
    "id": "g10-s18-v3",
@@ -1349,7 +1419,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g10_s18_v3.svg",
    "variant": 3,
-   "slot": 18
+   "slot": 18,
+   "set": ""
   },
   {
    "id": "g10-s18-v4",
@@ -1368,7 +1439,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 18
+   "slot": 18,
+   "set": ""
   },
   {
    "id": "g10-s19-v1",
@@ -1381,7 +1453,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 1,
-   "slot": 19
+   "slot": 19,
+   "set": ""
   },
   {
    "id": "g10-s19-v2",
@@ -1394,7 +1467,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 2,
-   "slot": 19
+   "slot": 19,
+   "set": ""
   },
   {
    "id": "g10-s19-v3",
@@ -1407,7 +1481,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 3,
-   "slot": 19
+   "slot": 19,
+   "set": ""
   },
   {
    "id": "g10-s19-v4",
@@ -1420,7 +1495,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 4,
-   "slot": 19
+   "slot": 19,
+   "set": ""
   },
   {
    "id": "g10-s20-v1",
@@ -1433,7 +1509,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "images/g10_s20_v1.svg",
    "variant": 1,
-   "slot": 20
+   "slot": 20,
+   "set": ""
   },
   {
    "id": "g10-s20-v2",
@@ -1446,7 +1523,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "images/g10_s20_v2.svg",
    "variant": 2,
-   "slot": 20
+   "slot": 20,
+   "set": ""
   },
   {
    "id": "g10-s20-v3",
@@ -1459,7 +1537,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "images/g10_s20_v3.svg",
    "variant": 3,
-   "slot": 20
+   "slot": 20,
+   "set": ""
   },
   {
    "id": "g10-s20-v4",
@@ -1472,7 +1551,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "images/g10_s20_v4.svg",
    "variant": 4,
-   "slot": 20
+   "slot": 20,
+   "set": ""
   },
   {
    "id": "g10-s21-v1",
@@ -1485,7 +1565,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 1,
-   "slot": 21
+   "slot": 21,
+   "set": ""
   },
   {
    "id": "g10-s21-v2",
@@ -1498,7 +1579,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 2,
-   "slot": 21
+   "slot": 21,
+   "set": ""
   },
   {
    "id": "g10-s21-v3",
@@ -1511,7 +1593,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 3,
-   "slot": 21
+   "slot": 21,
+   "set": ""
   },
   {
    "id": "g10-s21-v4",
@@ -1524,7 +1607,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 4,
-   "slot": 21
+   "slot": 21,
+   "set": ""
   },
   {
    "id": "g10-s22-v1",
@@ -1537,7 +1621,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 1,
-   "slot": 22
+   "slot": 22,
+   "set": ""
   },
   {
    "id": "g10-s22-v2",
@@ -1550,7 +1635,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 2,
-   "slot": 22
+   "slot": 22,
+   "set": ""
   },
   {
    "id": "g10-s22-v3",
@@ -1563,7 +1649,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 3,
-   "slot": 22
+   "slot": 22,
+   "set": ""
   },
   {
    "id": "g10-s22-v4",
@@ -1576,7 +1663,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 4,
-   "slot": 22
+   "slot": 22,
+   "set": ""
   },
   {
    "id": "g11-s01-v1",
@@ -1595,7 +1683,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 1
+   "slot": 1,
+   "set": ""
   },
   {
    "id": "g11-s01-v2",
@@ -1614,7 +1703,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 1
+   "slot": 1,
+   "set": ""
   },
   {
    "id": "g11-s01-v3",
@@ -1633,7 +1723,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 1
+   "slot": 1,
+   "set": ""
   },
   {
    "id": "g11-s01-v4",
@@ -1652,7 +1743,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 1
+   "slot": 1,
+   "set": ""
   },
   {
    "id": "g11-s02-v1",
@@ -1671,7 +1763,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 2
+   "slot": 2,
+   "set": ""
   },
   {
    "id": "g11-s02-v2",
@@ -1690,7 +1783,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 2
+   "slot": 2,
+   "set": ""
   },
   {
    "id": "g11-s02-v3",
@@ -1709,7 +1803,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 2
+   "slot": 2,
+   "set": ""
   },
   {
    "id": "g11-s02-v4",
@@ -1728,7 +1823,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 2
+   "slot": 2,
+   "set": ""
   },
   {
    "id": "g11-s03-v1",
@@ -1747,7 +1843,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 3
+   "slot": 3,
+   "set": ""
   },
   {
    "id": "g11-s03-v2",
@@ -1766,7 +1863,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 3
+   "slot": 3,
+   "set": ""
   },
   {
    "id": "g11-s03-v3",
@@ -1785,7 +1883,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 3
+   "slot": 3,
+   "set": ""
   },
   {
    "id": "g11-s03-v4",
@@ -1804,7 +1903,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 3
+   "slot": 3,
+   "set": ""
   },
   {
    "id": "g11-s04-v1",
@@ -1823,7 +1923,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 4
+   "slot": 4,
+   "set": ""
   },
   {
    "id": "g11-s04-v2",
@@ -1842,7 +1943,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 4
+   "slot": 4,
+   "set": ""
   },
   {
    "id": "g11-s04-v3",
@@ -1861,7 +1963,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 4
+   "slot": 4,
+   "set": ""
   },
   {
    "id": "g11-s04-v4",
@@ -1880,7 +1983,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 4
+   "slot": 4,
+   "set": ""
   },
   {
    "id": "g11-s05-v1",
@@ -1899,7 +2003,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 5
+   "slot": 5,
+   "set": ""
   },
   {
    "id": "g11-s05-v2",
@@ -1918,7 +2023,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 5
+   "slot": 5,
+   "set": ""
   },
   {
    "id": "g11-s05-v3",
@@ -1937,7 +2043,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 5
+   "slot": 5,
+   "set": ""
   },
   {
    "id": "g11-s05-v4",
@@ -1956,7 +2063,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 5
+   "slot": 5,
+   "set": ""
   },
   {
    "id": "g11-s06-v1",
@@ -1975,7 +2083,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 6
+   "slot": 6,
+   "set": ""
   },
   {
    "id": "g11-s06-v2",
@@ -1994,7 +2103,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 6
+   "slot": 6,
+   "set": ""
   },
   {
    "id": "g11-s06-v3",
@@ -2013,7 +2123,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 6
+   "slot": 6,
+   "set": ""
   },
   {
    "id": "g11-s06-v4",
@@ -2032,7 +2143,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 6
+   "slot": 6,
+   "set": ""
   },
   {
    "id": "g11-s07-v1",
@@ -2051,7 +2163,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 7
+   "slot": 7,
+   "set": ""
   },
   {
    "id": "g11-s07-v2",
@@ -2070,7 +2183,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 7
+   "slot": 7,
+   "set": ""
   },
   {
    "id": "g11-s07-v3",
@@ -2089,7 +2203,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 7
+   "slot": 7,
+   "set": ""
   },
   {
    "id": "g11-s07-v4",
@@ -2108,7 +2223,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 7
+   "slot": 7,
+   "set": ""
   },
   {
    "id": "g11-s08-v1",
@@ -2127,7 +2243,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 8
+   "slot": 8,
+   "set": ""
   },
   {
    "id": "g11-s08-v2",
@@ -2146,7 +2263,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 8
+   "slot": 8,
+   "set": ""
   },
   {
    "id": "g11-s08-v3",
@@ -2165,7 +2283,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 8
+   "slot": 8,
+   "set": ""
   },
   {
    "id": "g11-s08-v4",
@@ -2184,7 +2303,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 8
+   "slot": 8,
+   "set": ""
   },
   {
    "id": "g11-s09-v1",
@@ -2203,7 +2323,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 9
+   "slot": 9,
+   "set": ""
   },
   {
    "id": "g11-s09-v2",
@@ -2222,7 +2343,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 9
+   "slot": 9,
+   "set": ""
   },
   {
    "id": "g11-s09-v3",
@@ -2241,7 +2363,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 9
+   "slot": 9,
+   "set": ""
   },
   {
    "id": "g11-s09-v4",
@@ -2260,7 +2383,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 9
+   "slot": 9,
+   "set": ""
   },
   {
    "id": "g11-s10-v1",
@@ -2279,7 +2403,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s10_v1.svg",
    "variant": 1,
-   "slot": 10
+   "slot": 10,
+   "set": ""
   },
   {
    "id": "g11-s10-v2",
@@ -2298,7 +2423,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s10_v2.svg",
    "variant": 2,
-   "slot": 10
+   "slot": 10,
+   "set": ""
   },
   {
    "id": "g11-s10-v3",
@@ -2317,7 +2443,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s10_v3.svg",
    "variant": 3,
-   "slot": 10
+   "slot": 10,
+   "set": ""
   },
   {
    "id": "g11-s10-v4",
@@ -2336,7 +2463,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s10_v4.svg",
    "variant": 4,
-   "slot": 10
+   "slot": 10,
+   "set": ""
   },
   {
    "id": "g11-s11-v1",
@@ -2355,7 +2483,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 11
+   "slot": 11,
+   "set": ""
   },
   {
    "id": "g11-s11-v2",
@@ -2374,7 +2503,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 11
+   "slot": 11,
+   "set": ""
   },
   {
    "id": "g11-s11-v3",
@@ -2393,7 +2523,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 11
+   "slot": 11,
+   "set": ""
   },
   {
    "id": "g11-s11-v4",
@@ -2412,7 +2543,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 11
+   "slot": 11,
+   "set": ""
   },
   {
    "id": "g11-s12-v1",
@@ -2431,7 +2563,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 12
+   "slot": 12,
+   "set": ""
   },
   {
    "id": "g11-s12-v2",
@@ -2450,7 +2583,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 12
+   "slot": 12,
+   "set": ""
   },
   {
    "id": "g11-s12-v3",
@@ -2469,7 +2603,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 12
+   "slot": 12,
+   "set": ""
   },
   {
    "id": "g11-s12-v4",
@@ -2488,7 +2623,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 12
+   "slot": 12,
+   "set": ""
   },
   {
    "id": "g11-s13-v1",
@@ -2507,7 +2643,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s13_v1.svg",
    "variant": 1,
-   "slot": 13
+   "slot": 13,
+   "set": ""
   },
   {
    "id": "g11-s13-v2",
@@ -2526,7 +2663,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s13_v2.svg",
    "variant": 2,
-   "slot": 13
+   "slot": 13,
+   "set": ""
   },
   {
    "id": "g11-s13-v3",
@@ -2545,7 +2683,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s13_v3.svg",
    "variant": 3,
-   "slot": 13
+   "slot": 13,
+   "set": ""
   },
   {
    "id": "g11-s13-v4",
@@ -2564,7 +2703,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s13_v4.svg",
    "variant": 4,
-   "slot": 13
+   "slot": 13,
+   "set": ""
   },
   {
    "id": "g11-s14-v1",
@@ -2583,7 +2723,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 14
+   "slot": 14,
+   "set": ""
   },
   {
    "id": "g11-s14-v2",
@@ -2602,7 +2743,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 14
+   "slot": 14,
+   "set": ""
   },
   {
    "id": "g11-s14-v3",
@@ -2621,7 +2763,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 14
+   "slot": 14,
+   "set": ""
   },
   {
    "id": "g11-s14-v4",
@@ -2640,7 +2783,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 14
+   "slot": 14,
+   "set": ""
   },
   {
    "id": "g11-s15-v1",
@@ -2659,7 +2803,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 15
+   "slot": 15,
+   "set": ""
   },
   {
    "id": "g11-s15-v2",
@@ -2678,7 +2823,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 15
+   "slot": 15,
+   "set": ""
   },
   {
    "id": "g11-s15-v3",
@@ -2697,7 +2843,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 15
+   "slot": 15,
+   "set": ""
   },
   {
    "id": "g11-s15-v4",
@@ -2716,7 +2863,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 15
+   "slot": 15,
+   "set": ""
   },
   {
    "id": "g11-s16-v1",
@@ -2735,7 +2883,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 16
+   "slot": 16,
+   "set": ""
   },
   {
    "id": "g11-s16-v2",
@@ -2754,7 +2903,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 16
+   "slot": 16,
+   "set": ""
   },
   {
    "id": "g11-s16-v3",
@@ -2773,7 +2923,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 16
+   "slot": 16,
+   "set": ""
   },
   {
    "id": "g11-s16-v4",
@@ -2792,7 +2943,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 16
+   "slot": 16,
+   "set": ""
   },
   {
    "id": "g11-s17-v1",
@@ -2811,7 +2963,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 17
+   "slot": 17,
+   "set": ""
   },
   {
    "id": "g11-s17-v2",
@@ -2830,7 +2983,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 17
+   "slot": 17,
+   "set": ""
   },
   {
    "id": "g11-s17-v3",
@@ -2849,7 +3003,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 17
+   "slot": 17,
+   "set": ""
   },
   {
    "id": "g11-s17-v4",
@@ -2868,7 +3023,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 4,
-   "slot": 17
+   "slot": 17,
+   "set": ""
   },
   {
    "id": "g11-s18-v1",
@@ -2887,7 +3043,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 1,
-   "slot": 18
+   "slot": 18,
+   "set": ""
   },
   {
    "id": "g11-s18-v2",
@@ -2906,7 +3063,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 2,
-   "slot": 18
+   "slot": 18,
+   "set": ""
   },
   {
    "id": "g11-s18-v3",
@@ -2925,7 +3083,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "",
    "variant": 3,
-   "slot": 18
+   "slot": 18,
+   "set": ""
   },
   {
    "id": "g11-s18-v4",
@@ -2944,7 +3103,8 @@ window.DEFAULT_BANK = {
    "points": 1,
    "image": "images/g11_s18_v4.svg",
    "variant": 4,
-   "slot": 18
+   "slot": 18,
+   "set": ""
   },
   {
    "id": "g11-s19-v1",
@@ -2957,7 +3117,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 1,
-   "slot": 19
+   "slot": 19,
+   "set": ""
   },
   {
    "id": "g11-s19-v2",
@@ -2970,7 +3131,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 2,
-   "slot": 19
+   "slot": 19,
+   "set": ""
   },
   {
    "id": "g11-s19-v3",
@@ -2983,7 +3145,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 3,
-   "slot": 19
+   "slot": 19,
+   "set": ""
   },
   {
    "id": "g11-s19-v4",
@@ -2996,7 +3159,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 4,
-   "slot": 19
+   "slot": 19,
+   "set": ""
   },
   {
    "id": "g11-s20-v1",
@@ -3009,7 +3173,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "images/g11_s20_v1.svg",
    "variant": 1,
-   "slot": 20
+   "slot": 20,
+   "set": ""
   },
   {
    "id": "g11-s20-v2",
@@ -3022,7 +3187,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "images/g11_s20_v2.svg",
    "variant": 2,
-   "slot": 20
+   "slot": 20,
+   "set": ""
   },
   {
    "id": "g11-s20-v3",
@@ -3035,7 +3201,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "images/g11_s20_v3.svg",
    "variant": 3,
-   "slot": 20
+   "slot": 20,
+   "set": ""
   },
   {
    "id": "g11-s20-v4",
@@ -3048,7 +3215,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "images/g11_s20_v4.svg",
    "variant": 4,
-   "slot": 20
+   "slot": 20,
+   "set": ""
   },
   {
    "id": "g11-s21-v1",
@@ -3061,7 +3229,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 1,
-   "slot": 21
+   "slot": 21,
+   "set": ""
   },
   {
    "id": "g11-s21-v2",
@@ -3074,7 +3243,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 2,
-   "slot": 21
+   "slot": 21,
+   "set": ""
   },
   {
    "id": "g11-s21-v3",
@@ -3087,7 +3257,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 3,
-   "slot": 21
+   "slot": 21,
+   "set": ""
   },
   {
    "id": "g11-s21-v4",
@@ -3100,7 +3271,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 4,
-   "slot": 21
+   "slot": 21,
+   "set": ""
   },
   {
    "id": "g11-s22-v1",
@@ -3113,7 +3285,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 1,
-   "slot": 22
+   "slot": 22,
+   "set": ""
   },
   {
    "id": "g11-s22-v2",
@@ -3126,7 +3299,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 2,
-   "slot": 22
+   "slot": 22,
+   "set": ""
   },
   {
    "id": "g11-s22-v3",
@@ -3139,7 +3313,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 3,
-   "slot": 22
+   "slot": 22,
+   "set": ""
   },
   {
    "id": "g11-s22-v4",
@@ -3152,7 +3327,8 @@ window.DEFAULT_BANK = {
    "points": 3,
    "image": "",
    "variant": 4,
-   "slot": 22
+   "slot": 22,
+   "set": ""
   }
  ],
  "exams": [

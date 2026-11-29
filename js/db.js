@@ -13,8 +13,17 @@ const DB = {
       this.data = d;
       this.seedDefault();
     }
-    d.settings = Object.assign({ school: '', teacher: '', passPct: 60, qualityPct: 70, printNames: false }, d.settings || {});
+    d.settings = Object.assign({ school: '', teacher: '', passPct: 60, qualityPct: 70, printNames: false, approver: 'М.Баянбулаг', approverTitle: '' }, d.settings || {});
     this.data = d;
+    // Шинэ хувилбарт нэмэгдсэн бэлэн асуулт/шалгалтыг нэмэх (устгасныг дахин нэмэхгүй)
+    if (window.DEFAULT_BANK) {
+      if (!d.seeded) d.seeded = DEFAULT_BANK.questions.filter(q => !q.set).map(q => q.id).concat(DEFAULT_BANK.exams.filter(e => !/b$/.test(e.id)).map(e => 'exam:' + e.id));
+      const seen = new Set(d.seeded), qids = new Set(d.questions.map(q => q.id)), eids = new Set(d.exams.map(e => e.id));
+      let added = 0;
+      for (const q of DEFAULT_BANK.questions) if (!seen.has(q.id)) { if (!qids.has(q.id)) { d.questions.push(JSON.parse(JSON.stringify(q))); added++; } d.seeded.push(q.id); }
+      for (const e of DEFAULT_BANK.exams) if (!seen.has('exam:' + e.id)) { if (!eids.has(e.id)) d.exams.push(JSON.parse(JSON.stringify(e))); d.seeded.push('exam:' + e.id); }
+      if (added) try { localStorage.setItem(DB_KEY, JSON.stringify(d)); } catch (e) {}
+    }
     return d;
   },
 
@@ -41,6 +50,7 @@ const DB = {
     for (const e of DEFAULT_BANK.exams) {
       if (!eids.has(e.id)) d.exams.push(JSON.parse(JSON.stringify(e)));
     }
+    d.seeded = DEFAULT_BANK.questions.map(q => q.id).concat(DEFAULT_BANK.exams.map(e => 'exam:' + e.id));
     this.save();
     return n;
   },
