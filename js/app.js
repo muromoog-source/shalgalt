@@ -373,19 +373,46 @@ function editQuestion(q, onSave) {
 /* ============================================================ ШАЛГАЛТ */
 Pages.exams = (v, arg) => {
   if (arg) return examEditor(v, arg);
-  v.innerHTML = pageHead('Шалгалтууд', 'Шалгалт бүр олон хувилбартай. Засах, хэвлэх, уншуулах, анализ — бүгд эндээс.', '<button class="btn pri" id="exNew">+ Шинэ шалгалт</button>') + `
+  const sel = App.state.exSel = App.state.exSel || new Set();
+  [...sel].forEach(id => { if (!DB.exam(id)) sel.delete(id); });
+  v.innerHTML = pageHead('Шалгалтууд', 'Шалгалт бүр олон хувилбартай. Засах, хэвлэх, уншуулах, анализ — бүгд эндээс. Хуучин шалгалтуудыг чагталж олноор нь устгаж болно.',
+    '<button class="btn pri" id="exNew">+ Шинэ шалгалт</button>' + (DB.data.exams.length ? '<label class="pill"><input type="checkbox" id="exAll"> Бүгдийг сонгох</label>' : '')) + `
   ${DB.data.exams.map(e => {
     const qs = DB.variantQuestions(e, 0);
     const max = qs.reduce((a, q) => a + +q.points, 0);
     const nr = DB.data.results.filter(r => r.examId === e.id).length;
-    return `<div class="card" data-id="${esc(e.id)}"><div class="row">
+    const last = Math.max(0, ...DB.data.results.filter(r => r.examId === e.id).map(r => r.scannedAt || 0));
+    return `<div class="card ${sel.has(e.id) ? 'ex-sel' : ''}" data-id="${esc(e.id)}"><div class="row">
+      <input type="checkbox" class="ex-chk" data-chk="${esc(e.id)}" ${sel.has(e.id) ? 'checked' : ''} title="Сонгох">
       <div class="grow"><b style="font-size:16px">${esc(e.name)}</b> ${e.builtin ? '<span class="badge">бэлэн</span>' : ''}<br>
       <span class="mut">${e.grade ? e.grade + '-р анги · ' : ''}${e.variants.length} хувилбар · ${e.variants.map(x => x.length).join('/')} даалгавар ·
-      ${qs.filter(q => q.type === 'mc').length} сонгох + ${qs.filter(q => q.type === 'fill').length} нөхөх · ${fmtNum(max)} оноо · ${e.duration || 40} мин · ${nr} үр дүн</span></div>
+      ${qs.filter(q => q.type === 'mc').length} сонгох + ${qs.filter(q => q.type === 'fill').length} нөхөх · ${fmtNum(max)} оноо · ${e.duration || 40} мин · ${nr} үр дүн${last ? ' · сүүлд ' + fmtDate(last).slice(0, 10) : ''}${e.created ? ' · үүсгэсэн ' + fmtDate(e.created).slice(0, 10) : ''}</span></div>
       <button class="btn sm" data-a="edit">Засах</button><button class="btn sm" data-a="print">🖨 Хэвлэх</button>
       <button class="btn sm" data-a="scan">📷 Уншуулах</button><button class="btn sm" data-a="ana">📊 Анализ</button>
       <button class="btn sm" data-a="copy">Хуулбар</button><button class="btn sm bad" data-a="del">Устгах</button></div></div>`;
-  }).join('') || '<div class="card empty">Шалгалт алга</div>'}`;
+  }).join('') || '<div class="card empty">Шалгалт алга</div>'}
+  <div class="actionbar" id="exBar" ${sel.size ? '' : 'hidden'}>
+    <b id="exCnt">${sel.size} шалгалт сонгосон</b>
+    <button class="btn" id="exClrRes">🧹 Зөвхөн үр дүнг нь цэвэрлэх</button>
+    <button class="btn bad" id="exDelSel">🗑 Сонгосныг устгах</button>
+    <button class="btn" id="exCancel">Болих</button>
+  </div>`;
+  const upd = () => {
+    $('#exBar').hidden = !sel.size; $('#exCnt').textContent = `${sel.size} шалгалт сонгосон`;
+    $$('.card[data-id]', v).forEach(c => c.classList.toggle('ex-sel', sel.has(c.dataset.id)));
+    if ($('#exAll')) $('#exAll').checked = sel.size === DB.data.exams.length;
+  };
+  if ($('#exAll')) { $('#exAll').checked = sel.size && sel.size === DB.data.exams.length; $('#exAll').onchange = ev => { DB.data.exams.forEach(e => ev.target.checked ? sel.add(e.id) : sel.delete(e.id)); $$('.ex-chk', v).forEach(c => c.checked = ev.target.checked); upd(); }; }
+  $$('.ex-chk', v).forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.chk) : sel.delete(c.dataset.chk); upd(); });
+  $('#exCancel').onclick = () => { sel.clear(); $$('.ex-chk', v).forEach(c => c.checked = false); upd(); };
+  $('#exClrRes').onclick = () => {
+    const ids = [...sel], nr = DB.data.results.filter(r => ids.includes(r.examId)).length;
+    if (!nr) return toast('Сонгосон шалгалтуудад үр дүн алга', 'warn');
+    if (!confirmBox(`${ids.length} шалгалтын ${nr} үр дүнг устгах уу? Шалгалтууд өөрсдөө үлдэнэ. Буцаах боломжгүй.`)) return;
+    DB.data.results = DB.data.results.filter(r => !ids.includes(r.examId));
+    DB.save(); toast(nr + ' үр дүн устлаа'); App.refresh();
+  };
+  $('#exDelSel').onclick = () => deleteExams([...sel], () => { sel.clear(); App.refresh(); });
   $('#exNew').onclick = () => {
     const e = { id: 'ex' + uid(5), name: 'Шинэ шалгалт', grade: 10, duration: 40, variants: [[], [], [], []], created: Date.now() };
     DB.data.exams.push(e); DB.save(); App.go('exams', e.id);
@@ -401,15 +428,35 @@ Pages.exams = (v, arg) => {
       const n = JSON.parse(JSON.stringify(e)); n.id = 'ex' + uid(5); n.name += ' (хуулбар)'; delete n.builtin;
       DB.data.exams.push(n); DB.save(); App.refresh();
     }
-    if (a === 'del') {
-      const nr = DB.data.results.filter(r => r.examId === e.id).length;
-      if (!confirmBox(`"${e.name}" шалгалтыг устгах уу?${nr ? ` ${nr} үр дүн мөн устна!` : ''}`)) return;
-      DB.data.exams = DB.data.exams.filter(x => x !== e);
-      DB.data.results = DB.data.results.filter(r => r.examId !== e.id);
-      DB.save(); App.refresh();
-    }
+    if (a === 'del') deleteExams([e.id], () => { App.state.exSel && App.state.exSel.delete(e.id); App.refresh(); });
   }));
 };
+
+/* Шалгалт устгах: үр дүн хамт устна; хүсвэл зөвхөн эдгээр шалгалтад орсон асуултуудыг сангаас хасна */
+function deleteExams(ids, done) {
+  const exams = ids.map(id => DB.exam(id)).filter(Boolean);
+  if (!exams.length) return;
+  const nr = DB.data.results.filter(r => ids.includes(r.examId)).length;
+  const otherQ = new Set(DB.data.exams.filter(e => !ids.includes(e.id)).flatMap(e => e.variants.flat()));
+  const ownQ = new Set(exams.flatMap(e => e.variants.flat()).filter(q => !otherQ.has(q)));
+  const m = modal(`<h2>🗑 Шалгалт устгах</h2>
+    <p>${exams.length > 1 ? `<b>${exams.length} шалгалт</b>:` : ''}</p>
+    <ul style="margin:0 0 10px;padding-left:20px">${exams.map(e => `<li>${esc(e.name)}</li>`).join('')}</ul>
+    ${nr ? `<div class="note">Эдгээр шалгалтын <b>${nr} үр дүн</b> хамт устна. Хэрэгтэй бол эхлээд Анализ → Excel тайлан татаж аваарай.</div>` : '<p class="mut">Үр дүн байхгүй.</p>'}
+    ${ownQ.size ? `<p><label class="chk"><input type="checkbox" id="dlQ"> Зөвхөн эдгээр шалгалтад орсон <b>${ownQ.size} асуултыг</b> асуултын сангаас хамт устгах</label></p>` : ''}
+    <p class="mut small">Supabase-д холбогдсон бол бусад төхөөрөмжөөс ч устна. Буцаах боломжгүй.</p>
+    <div class="row end"><button class="btn" id="dlNo">Болих</button><button class="btn bad" id="dlYes" style="border-color:var(--bad)">Устгах</button></div>`);
+  $('#dlNo', m.el).onclick = m.close;
+  $('#dlYes', m.el).onclick = () => {
+    const delQ = $('#dlQ', m.el) && $('#dlQ', m.el).checked;
+    DB.data.exams = DB.data.exams.filter(e => !ids.includes(e.id));
+    DB.data.results = DB.data.results.filter(r => !ids.includes(r.examId));
+    if (delQ) DB.data.questions = DB.data.questions.filter(q => !ownQ.has(q.id));
+    DB.save(); m.close();
+    toast(`${exams.length} шалгалт устлаа${nr ? `, ${nr} үр дүн` : ''}${delQ ? `, ${ownQ.size} асуулт` : ''}`);
+    done && done();
+  };
+}
 
 function examEditor(v, id) {
   const e = DB.exam(id);
