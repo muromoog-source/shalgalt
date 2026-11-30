@@ -389,11 +389,11 @@ Pages.exams = (v, arg) => {
       ${qs.filter(q => q.type === 'mc').length} сонгох + ${qs.filter(q => q.type === 'fill').length} нөхөх · ${fmtNum(max)} оноо · ${e.duration || 40} мин · ${nr} үр дүн${last ? ' · сүүлд ' + fmtDate(last).slice(0, 10) : ''}${e.created ? ' · үүсгэсэн ' + fmtDate(e.created).slice(0, 10) : ''}</span></div>
       <button class="btn sm" data-a="edit">Засах</button><button class="btn sm" data-a="print">🖨 Хэвлэх</button>
       <button class="btn sm" data-a="scan">📷 Уншуулах</button><button class="btn sm" data-a="ana">📊 Анализ</button>
-      <button class="btn sm" data-a="copy">Хуулбар</button><button class="btn sm bad" data-a="del">Устгах</button></div></div>`;
+      <button class="btn sm" data-a="copy">Хуулбар</button>${nr ? '<button class="btn sm" data-a="clr">🧹 Үр дүн</button>' : ''}<button class="btn sm bad" data-a="del">Устгах</button></div></div>`;
   }).join('') || '<div class="card empty">Шалгалт алга</div>'}
   <div class="actionbar" id="exBar" ${sel.size ? '' : 'hidden'}>
     <b id="exCnt">${sel.size} шалгалт сонгосон</b>
-    <button class="btn" id="exClrRes">🧹 Зөвхөн үр дүнг нь цэвэрлэх</button>
+    <button class="btn" id="exClrRes">🧹 Ангиар үр дүн цэвэрлэх</button>
     <button class="btn bad" id="exDelSel">🗑 Сонгосныг устгах</button>
     <button class="btn" id="exCancel">Болих</button>
   </div>`;
@@ -405,13 +405,7 @@ Pages.exams = (v, arg) => {
   if ($('#exAll')) { $('#exAll').checked = sel.size && sel.size === DB.data.exams.length; $('#exAll').onchange = ev => { DB.data.exams.forEach(e => ev.target.checked ? sel.add(e.id) : sel.delete(e.id)); $$('.ex-chk', v).forEach(c => c.checked = ev.target.checked); upd(); }; }
   $$('.ex-chk', v).forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.chk) : sel.delete(c.dataset.chk); upd(); });
   $('#exCancel').onclick = () => { sel.clear(); $$('.ex-chk', v).forEach(c => c.checked = false); upd(); };
-  $('#exClrRes').onclick = () => {
-    const ids = [...sel], nr = DB.data.results.filter(r => ids.includes(r.examId)).length;
-    if (!nr) return toast('Сонгосон шалгалтуудад үр дүн алга', 'warn');
-    if (!confirmBox(`${ids.length} шалгалтын ${nr} үр дүнг устгах уу? Шалгалтууд өөрсдөө үлдэнэ. Буцаах боломжгүй.`)) return;
-    DB.data.results = DB.data.results.filter(r => !ids.includes(r.examId));
-    DB.save(); toast(nr + ' үр дүн устлаа'); App.refresh();
-  };
+  $('#exClrRes').onclick = () => clearResults([...sel], () => App.refresh());
   $('#exDelSel').onclick = () => deleteExams([...sel], () => { sel.clear(); App.refresh(); });
   $('#exNew').onclick = () => {
     const e = { id: 'ex' + uid(5), name: 'Шинэ шалгалт', grade: 10, duration: 40, variants: [[], [], [], []], created: Date.now() };
@@ -428,9 +422,42 @@ Pages.exams = (v, arg) => {
       const n = JSON.parse(JSON.stringify(e)); n.id = 'ex' + uid(5); n.name += ' (хуулбар)'; delete n.builtin;
       DB.data.exams.push(n); DB.save(); App.refresh();
     }
+    if (a === 'clr') clearResults([e.id], () => App.refresh());
     if (a === 'del') deleteExams([e.id], () => { App.state.exSel && App.state.exSel.delete(e.id); App.refresh(); });
   }));
 };
+
+/* Шалгалтыг үлдээгээд, сонгосон ангиудын үр дүнг устгах */
+function clearResults(ids, done) {
+  const exams = ids.map(id => DB.exam(id)).filter(Boolean);
+  const clsOf = r => { const s = DB.studentByCode(r.code); return s ? s.cls : (r.cls || 'Тодорхойгүй'); };
+  const res = DB.data.results.filter(r => ids.includes(r.examId));
+  if (!res.length) return toast('Үр дүн алга', 'warn');
+  const byCls = {};
+  res.forEach(r => { const c = clsOf(r); byCls[c] = (byCls[c] || 0) + 1; });
+  const cls = Object.keys(byCls).sort(byClass);
+  const m = modal(`<h2>🧹 Үр дүн цэвэрлэх</h2>
+    <p class="mut">${exams.map(e => esc(e.name)).join(', ')} — шалгалт өөрөө үлдэнэ. Аль ангийн үр дүнг устгах вэ?</p>
+    <div class="row" style="margin-bottom:8px"><button class="btn sm" id="crAll">Бүгдийг сонгох</button><button class="btn sm" id="crNone">Цэвэрлэх</button></div>
+    <div class="ps-grid" id="crList">${cls.map(c => `<label class="pill"><input type="checkbox" data-c="${esc(c)}"> <b>${esc(c)}</b> <span class="mut">${byCls[c]} үр дүн</span></label>`).join('')}</div>
+    <div class="note" style="margin-top:12px">Устгахаас өмнө хэрэгтэй бол Анализ → Excel тайлан татаж аваарай. Supabase-д холбогдсон бол бусад төхөөрөмжөөс ч устна. Буцаах боломжгүй.</div>
+    <div class="row end" style="margin-top:12px"><span class="mut" id="crCnt">0 үр дүн</span><button class="btn" id="crNo">Болих</button><button class="btn bad" id="crYes" style="border-color:var(--bad)" disabled>Устгах</button></div>`);
+  const E = q => $(q, m.el);
+  const chosen = () => $$('#crList input:checked', m.el).map(i => i.dataset.c);
+  const upd = () => { const n = chosen().reduce((a, c) => a + byCls[c], 0); E('#crCnt').textContent = `${chosen().length} анги · ${n} үр дүн`; E('#crYes').disabled = !n; };
+  E('#crList').onchange = upd;
+  E('#crAll').onclick = () => { $$('#crList input', m.el).forEach(i => i.checked = true); upd(); };
+  E('#crNone').onclick = () => { $$('#crList input', m.el).forEach(i => i.checked = false); upd(); };
+  E('#crNo').onclick = m.close;
+  E('#crYes').onclick = () => {
+    const cs = new Set(chosen());
+    const before = DB.data.results.length;
+    DB.data.results = DB.data.results.filter(r => !(ids.includes(r.examId) && cs.has(clsOf(r))));
+    const n = before - DB.data.results.length;
+    DB.save(); m.close(); toast(`${[...cs].join(', ')}: ${n} үр дүн устлаа`); done && done();
+  };
+  upd();
+}
 
 /* Шалгалт устгах: үр дүн хамт устна; хүсвэл зөвхөн эдгээр шалгалтад орсон асуултуудыг сангаас хасна */
 function deleteExams(ids, done) {
