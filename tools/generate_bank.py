@@ -711,12 +711,24 @@ for g, st, name in [(10, "", "Физик 10-р анги — Дулаан (40 м�
     exams.append(dict(id="phys%d%s" % (g, st), name=name, grade=g, subject="Физик", duration=40,
                       variants=EXAMS[(g, st)], builtin=True, fillMode="write"))
 
+# Зургийг асуулт дотор нь шууд суулгах (data URI) — серверээс зураг ачаалахаас хамаарахгүй
+import base64 as _b64, copy as _copy
+def _embed(qs):
+    out = []
+    for q in qs:
+        q = _copy.deepcopy(q)
+        if q["image"].startswith("images/"):
+            with open(os.path.join(ROOT, q["image"]), "rb") as f:
+                q["image"] = "data:image/svg+xml;base64," + _b64.b64encode(f.read()).decode()
+        out.append(q)
+    return out
+
 # «Б» багц сайтад орохгүй — зөвхөн хэвлэх PDF-д (tools/make_pdf_b.js) зориулж тусад нь хадгална
 with open(os.path.join(ROOT, "tools", "bank_b.json"), "w", encoding="utf-8") as f:
-    json.dump(dict(questions=[q for q in QUESTIONS if q["set"] == "b"], exams=[e for e in exams if e["id"].endswith("b")]), f, ensure_ascii=False)
+    json.dump(dict(questions=_embed([q for q in QUESTIONS if q["set"] == "b"]), exams=[e for e in exams if e["id"].endswith("b")]), f, ensure_ascii=False)
 QUESTIONS[:] = [q for q in QUESTIONS if q["set"] != "b"]
 exams = [e for e in exams if not e["id"].endswith("b")]
-bank = dict(version=2, questions=QUESTIONS, exams=exams)
+bank = dict(version=3, questions=_embed(QUESTIONS), exams=exams)
 with open(os.path.join(ROOT, "data", "bank.js"), "w", encoding="utf-8") as f:
     f.write("// Автоматаар үүсгэсэн: tools/generate_bank.py\nwindow.DEFAULT_BANK = ")
     json.dump(bank, f, ensure_ascii=False, indent=1)

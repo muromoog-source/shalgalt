@@ -16,7 +16,7 @@ const App = {
   },
   go(p, arg, fromHash) {
     if (!Pages[p]) p = 'home';
-    if (this.page === 'scan' && p !== 'scan') Scanner.stop();
+    if (this.page === 'scan' && p !== 'scan') { Scanner.stop(); document.body.classList.remove('scanning'); }
     this.page = p;
     if (!fromHash) history.replaceState(null, '', '#' + p + (arg ? '/' + encodeURIComponent(arg) : ''));
     $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
@@ -650,6 +650,11 @@ async function buildPrint(st) {
     }
   }
   if (!pages) { toast('Хэвлэх зүйл алга', 'warn'); return false; }
+  // бүх зураг бүрэн ачаалагдаж дүрслэгдсэн эсэхийг хүлээх (хэвлэхэд зураг алга болохоос сэргийлнэ)
+  const imgs = [...root.querySelectorAll('img')];
+  await Promise.all(imgs.map(i => (i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; })).then(() => i.decode ? i.decode().catch(() => {}) : 0)));
+  const bad = imgs.filter(i => !i.naturalWidth);
+  if (bad.length) toast(`${bad.length} зураг ачаалагдсангүй: ${esc(bad[0].getAttribute('src').slice(0, 60))}`, 'err', 6000);
   if (st.paper === 'a4x2' && st.mode !== 'codes') {   // 2 A5-ийг нэг A4 (хэвтээ) дээр
     const all = [...root.children];
     root.textContent = '';
@@ -700,10 +705,10 @@ const Scanner = {
           this.paused = true; this.last = null;
           if (navigator.vibrate) navigator.vibrate(120);
           beep();
-          s.textContent = '✓ Уншлаа'; s.className = 'st good';
+          s.textContent = '✓ Уншлаа'; s.className = 'sf-st good';
           showScanResult(r);
-        } else { this.last = key; s.textContent = 'Барьж байна...'; s.className = 'st good'; }
-      } else { this.last = null; s.textContent = r.error; s.className = 'st'; }
+        } else { this.last = key; s.textContent = 'Барьж байна... хөдөлгөөнгүй барина уу'; s.className = 'sf-st good'; }
+      } else { this.last = null; s.textContent = r.error; s.className = 'sf-st'; }
     } catch (e) { console.error(e); }
     this.busy = false;
   }
@@ -722,17 +727,24 @@ Pages.scan = v => {
         <label class="btn"><span>🖼</span>Зураг оруулах<input type="file" id="imgIn" accept="image/*" multiple hidden></label>
         <button class="btn" id="manual"><span>⌨</span>Гараар оруулах</button>
       </div>
-      <div class="cam" id="camBox" style="display:none"><video id="vid" playsinline muted></video><div class="guide"></div><div class="st" id="camSt">Хуудсыг хүрээнд багтаана уу</div></div>
       <p class="mut small">Зөвлөмж: хуудсыг гэрэлтэй, тэгш газар тавьж, утсыг хуудастай параллель барина. 4 булангийн хар тэмдэг заавал харагдана. Сүүдэр, гялбаанаас зайлсхийнэ.</p>
     </div>
     <div id="resBox"><div class="card empty">Уншсан хуудасны үр дүн энд гарна</div></div>
   </div>
-  <h2>Сүүлд уншуулсан</h2><div id="recent"></div>`;
+  <h2>Сүүлд уншуулсан</h2><div id="recent"></div>
+  <div id="scanFull" class="scan-full" hidden>
+    <div class="sf-top"><button class="sf-x" id="sfClose" title="Хаах">✕</button><span class="sf-st" id="camSt">Хуудсыг хүрээнд багтаана уу</span><span class="sf-cnt" id="sfCnt"></span></div>
+    <div class="sf-view"><video id="vid" playsinline muted></video><canvas id="sfFrozen" hidden></canvas><div class="guide" id="sfGuide"></div></div>
+    <div class="sf-panel" id="sfPanel" hidden></div>
+  </div>`;
+  const full = $('#scanFull');
+  const closeFull = () => { Scanner.stop(); full.hidden = true; document.body.classList.remove('scanning'); drawRecent(); };
   $('#camOn').onclick = async () => {
-    if (Scanner.stream) { Scanner.stop(); $('#camBox').style.display = 'none'; $('#camOn').innerHTML = '<span>📷</span>Камер асаах'; return; }
-    $('#camBox').style.display = '';
-    if (await Scanner.start()) $('#camOn').innerHTML = '<span>⏹</span>Камер унтраах'; else $('#camBox').style.display = 'none';
+    full.hidden = false; document.body.classList.add('scanning');
+    Scanner.saved = 0; $('#sfCnt').textContent = '';
+    if (!(await Scanner.start())) closeFull();
   };
+  $('#sfClose').onclick = closeFull;
   $('#imgIn').onchange = async ev => {
     const files = [...ev.target.files]; ev.target.value = '';
     const queue = [];
@@ -754,7 +766,7 @@ function drawRecent() {
   box.innerHTML = rs.length ? `<div class="tbl-wrap"><table class="t"><tr><th>Хугацаа</th><th>Шалгалт</th><th>Код</th><th>Нэр</th><th>Хув.</th><th class="num">Оноо</th><th></th></tr>
     ${rs.map(r => { const s = DB.studentByCode(r.code), e = DB.exam(r.examId); const g = e ? gradeAnswers(DB.variantQuestions(e, r.variant - 1), r.answers) : { score: 0, max: 0 };
       return `<tr><td class="small">${fmtDate(r.scannedAt)}</td><td class="small">${esc(e ? e.name : r.examId)}</td><td class="code">${esc(r.code)}</td><td>${s ? esc(s.last + ' ' + s.first) : '–'}</td><td>${r.variant}</td>
-      <td class="num"><b>${fmtNum(g.score)}</b>/${fmtNum(g.max)}</td><td class="num"><button class="btn sm" data-edit="${esc(r.examId + '|' + r.code)}">Засах</button> <button class="btn sm bad" data-del="${esc(r.examId + '|' + r.code)}">×</button></td></tr>`; }).join('')}</table></div>`
+      <td class="num"><b>${fmtNum(g.score)}</b>/${fmtNum(g.max)} <span class="mut">${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</span></td><td class="num"><button class="btn sm" data-edit="${esc(r.examId + '|' + r.code)}">Засах</button> <button class="btn sm bad" data-del="${esc(r.examId + '|' + r.code)}">×</button></td></tr>`; }).join('')}</table></div>`
     : '<div class="card empty">Одоогоор үр дүн алга</div>';
   box.onclick = ev => {
     const k = ev.target.dataset.del || ev.target.dataset.edit; if (!k) return;
@@ -786,6 +798,7 @@ function drawCrop(cv, b) {
 }
 
 function showScanResult(r, onDone) {
+  if (Scanner.stream && !onDone && $('#sfPanel')) return showScanPanel(r);
   const box = $('#resBox');
   const done = () => { if (onDone) onDone(); else if (Scanner.stream) { Scanner.paused = false; const s = $('#camSt'); if (s) { s.textContent = 'Дараагийн хуудсыг харуулна уу'; s.className = 'st'; } } };
   if (!r.ok) {
@@ -809,7 +822,7 @@ function showScanResult(r, onDone) {
     const exist = code && DB.data.results.find(x => x.examId === e.id && x.code === code);
     box.innerHTML = `<div class="card">
       <div class="row"><div class="grow"><b>${esc(e.name)}</b><br><span class="mut">Хувилбар ${r.variant}${r.fname ? ' · ' + esc(r.fname) : ''}</span></div>
-      <div class="score-big">${fmtNum(g.score)}<span class="mut" style="font-size:16px">/${fmtNum(g.max)}</span></div></div>
+      <div class="score-big">${fmtNum(g.score)}<span class="mut" style="font-size:16px">/${fmtNum(g.max)} · ${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</span></div></div>
       <div class="row" style="margin:8px 0">
         ${r.qr.code ? `<span>Код: <b class="code">${esc(code)}</b></span> <b>${st ? esc(st.last + ' ' + st.first + ' · ' + st.cls) : '<span style="color:var(--warn)">Бүртгэлгүй код</span>'}</b>`
         : `${r.codeSrc === 'hand' ? `<div style="width:100%"><div class="row" style="gap:6px">${(r.codeBoxes || []).map((b, i) => `<div style="text-align:center"><canvas data-cb="${i}" width="40" height="40" style="width:46px;height:46px;border:2px solid ${b.blank ? '#ccc' : b.p < OMR.DIGIT_CONF ? '#f59e0b' : '#2563eb'};border-radius:6px"></canvas><div class="small"><b>${b.blank ? '·' : b.d}</b></div></div>`).join('')}
@@ -867,6 +880,78 @@ function showScanResult(r, onDone) {
   };
   render();
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* Камерын бүтэн дэлгэцийн горимын үр дүн: нэг дэлгэцэд багтана, гүйлгэх шаардлагагүй */
+function showScanPanel(r) {
+  const panel = $('#sfPanel'), frozen = $('#sfFrozen'), vid = $('#vid');
+  const e = r.exam, qs = r.questions, ans = r.answers;
+  let code = r.code != null ? r.code : r.qr.code, codeLow = !!r.codeLow;
+  const lowSet = new Set(r.lowConf || []);
+  const lowQ = new Set([...lowSet].map(k => +k.split(':')[0]));
+  OMR.drawOverlay(r, frozen);
+  frozen.hidden = false; vid.style.visibility = 'hidden'; $('#sfGuide').hidden = true;
+  const resume = () => {
+    panel.hidden = true; frozen.hidden = true; vid.style.visibility = ''; $('#sfGuide').hidden = false;
+    Scanner.paused = false; Scanner.last = null;
+    const s = $('#camSt'); s.textContent = 'Дараагийн хуудсыг харуулна уу'; s.className = 'sf-st';
+  };
+  const studs = DB.data.students.slice().sort((a, b) => byClass(a.cls, b.cls) || byName(a, b));
+  const render = () => {
+    const st = DB.studentByCode(code), g = gradeAnswers(qs, ans);
+    const p100 = g.max ? g.score / g.max * 100 : 0;
+    const exist = code && DB.data.results.find(x => x.examId === e.id && x.code === code);
+    const who = st ? `<b>${esc(st.last)} ${esc(st.first)}</b> · ${esc(st.cls)} · <span class="code">${esc(code)}</span>`
+      : (code ? `<span class="code">${esc(code)}</span> <span style="color:var(--warn)">бүртгэлгүй</span>` : '<span style="color:var(--bad)">Сурагч танигдсангүй</span>');
+    const needPick = !r.qr.code && (codeLow || !st);
+    const warns = [];
+    if (codeLow) warns.push(`Гараар бичсэн код «${esc((r.codeRaw || '').replace(/_/g, '·'))}» эргэлзээтэй`);
+    if (lowSet.size) warns.push(`${lowSet.size} цифр эргэлзээтэй (шар)`);
+    if (exist) warns.push('Өмнө хадгалсан үр дүнг солино');
+    panel.innerHTML = `
+      <div class="sf-head">
+        <div class="sf-score"><b>${fmtNum(g.score)}</b><span>/${fmtNum(g.max)}</span><em>${fmtNum(p100)}%</em><i class="badge ${p100 >= 70 ? 'easy' : p100 >= 60 ? 'mid' : 'hard'}">${letterGrade(p100)}</i></div>
+        <div class="sf-who">${who}<div class="mut small">${esc(e.name)} · Хувилбар ${r.variant}</div></div>
+      </div>
+      ${needPick || !r.qr.code ? `<select id="sfSt" class="w100 sf-sel"><option value="">— сурагч сонгох —</option>${studs.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(s.cls)} · ${esc(s.last)} ${esc(s.first)} (${esc(s.code)})</option>`).join('')}</select>` : ''}
+      ${warns.length ? `<div class="sf-warn">⚠ ${warns.join(' · ')}</div>` : ''}
+      <div class="sf-grid">${qs.map((q, i) => {
+        const d = g.details[i], a = ans[i] || '';
+        let shown = a || '–';
+        if (q.type === 'fill') { let pos = 0; shown = fillGroups(q).map(gr => { const x = a.substr(pos, gr.length); pos += gr.length; return x; }).join(',').replace(/_/g, '·'); }
+        const cls = d.ok ? 'ok' : (d.s > 0 ? 'part' : 'no');
+        return `<button class="ac ${cls} ${q.type === 'fill' ? 'wide' : ''} ${lowQ.has(i) ? 'low' : ''}" data-i="${i}"><small>${i + 1}</small>${esc(shown)}</button>`;
+      }).join('')}</div>
+      <div class="sf-btns"><button class="btn lg" id="sfSkip">Алгасах</button><button class="btn ok lg" id="sfSave">✓ Хадгалах</button></div>`;
+    if ($('#sfSt')) $('#sfSt').onchange = ev => { code = ev.target.value; codeLow = false; render(); };
+    $('#sfSkip').onclick = resume;
+    $('#sfSave').onclick = () => {
+      if (!code) return toast('Сурагчийг сонгоно уу', 'warn');
+      DB.upsertResult({ examId: e.id, code, variant: r.variant, answers: ans.slice(), cls: (DB.studentByCode(code) || {}).cls || '', scannedAt: Date.now(), source: 'scan' });
+      Scanner.saved = (Scanner.saved || 0) + 1;
+      $('#sfCnt').textContent = `✓ ${Scanner.saved}`;
+      toast(`Хадгаллаа: ${fmtNum(g.score)}/${fmtNum(g.max)} (${fmtNum(p100)}%)`);
+      resume();
+    };
+    $$('.ac', panel).forEach(el => el.onclick = () => {
+      const i = +el.dataset.i, q = qs[i];
+      if (q.type === 'mc') {
+        const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${LETTERS[k]}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div><p class="mut small">Зөв хариулт: <b>${esc(q.answer)}</b></p>`);
+        m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; m.close(); render(); } };
+      } else {
+        const n = fillLetterCount(q), bs = (r.boxes || []).filter(b => b.q === i);
+        const m = modal(`<h3>${i + 1}-р даалгавар <span class="mut">(зөв: ${esc(q.answer)})</span></h3>${bs.length ? `<div class="row" style="gap:8px;margin-bottom:10px">${bs.map(b => `<div style="text-align:center"><canvas data-l="${b.letter}" width="40" height="40" style="width:56px;height:56px;border:2px solid ${b.blank ? '#ccc' : b.p < OMR.DIGIT_CONF ? '#f59e0b' : '#16a34a'};border-radius:6px"></canvas><div class="small"><b>${b.blank ? '·' : b.d}</b></div></div>`).join('')}</div>` : ''}
+          <input type="text" inputmode="numeric" id="fa" value="${esc((ans[i] || '').replace(/[_*]/g, ''))}" maxlength="${n}" style="font-size:22px;letter-spacing:4px;width:100%">
+          <div class="row end" style="margin-top:10px"><button class="btn pri" id="faOk">OK</button></div>`);
+        bs.forEach(b => drawCrop($(`canvas[data-l="${b.letter}"]`, m.el), b));
+        const inp = $('#fa', m.el); inp.focus();
+        const ok = () => { ans[i] = (inp.value.replace(/\D/g, '') + '_'.repeat(n)).slice(0, n); bs.forEach(b => lowSet.delete(i + ':' + b.letter)); lowQ.delete(i); m.close(); render(); };
+        $('#faOk', m.el).onclick = ok; inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); };
+      }
+    });
+  };
+  render();
+  panel.hidden = false;
 }
 
 /* ============================================================ АНАЛИЗ */

@@ -167,7 +167,7 @@ function isKeyBubble(q, b) {
 
 /* Шалгалтын материалыг A5 хуудсуудад хуваах */
 function questionHtml(q, n) {
-  const img = q.image ? `<img class="q-img${/s02|thermo/.test(q.image) ? ' tall' : ''}" src="${esc(q.image)}" alt="">` : '';
+  const img = q.image ? `<img class="q-img" src="${esc(q.image)}" alt="">` : '';
   let body = `<div class="q-text"><b class="q-n">${n}.</b> ${q.type === 'fill' ? renderBlanks(q.text) : q.text}</div>`;
   if (q.type === 'mc') {
     const opts = (q.options || []).filter(o => String(o).trim() !== '');

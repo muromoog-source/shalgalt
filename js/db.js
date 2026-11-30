@@ -22,6 +22,9 @@ const DB = {
       let added = 0;
       for (const q of DEFAULT_BANK.questions) if (!seen.has(q.id)) { if (!qids.has(q.id)) { d.questions.push(JSON.parse(JSON.stringify(q))); added++; } d.seeded.push(q.id); }
       for (const e of DEFAULT_BANK.exams) if (!seen.has('exam:' + e.id)) { if (!eids.has(e.id)) d.exams.push(JSON.parse(JSON.stringify(e))); d.seeded.push('exam:' + e.id); }
+      // хуучин хувилбарт зураг нь файлын замаар (images/...) хадгалагдсан бол суулгасан зургаар солих
+      const emb = new Map(DEFAULT_BANK.questions.filter(q => String(q.image).startsWith('data:')).map(q => [q.id, q.image]));
+      for (const q of d.questions) if (String(q.image || '').startsWith('images/') && emb.has(q.id)) { q.image = emb.get(q.id); added++; }
       if (added) try { localStorage.setItem(DB_KEY, JSON.stringify(d)); } catch (e) {}
     }
     return d;

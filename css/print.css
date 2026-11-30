@@ -14,8 +14,7 @@
 .q-block { margin-bottom: 2.6mm; break-inside: avoid; }
 .q-n { margin-right: 1mm; }
 .q-text { text-align: justify; }
-.q-img { float: right; width: 44mm; max-height: 36mm; object-fit: contain; margin: 0 0 1mm 2.5mm; }
-.q-img.tall { width: 22mm; max-height: 42mm; }
+.q-img { float: right; width: auto; height: auto; max-width: 44mm; max-height: 40mm; margin: 0 0 1mm 2.5mm; }
 .q-opts { display: grid; gap: 0.6mm 3mm; margin-top: 1mm; padding-left: 4mm; }
 .q-opts.row5 { grid-template-columns: repeat(5, auto); justify-content: start; column-gap: 6mm; }
 .q-opts.row2 { grid-template-columns: 1fr 1fr; }
