@@ -14,7 +14,9 @@ const App = {
     const [p, arg] = location.hash.replace('#', '').split('/');
     this.go(p || 'home', arg ? decodeURIComponent(arg) : undefined, true);
   },
-  go(p, arg, fromHash) {
+  go(p, arg, fromHash, keepScroll) {
+    const y = window.scrollY;
+    const nb = document.getElementById('syncNew'); if (nb) { nb.remove(); if (typeof Sync !== 'undefined') Sync.pending = 0; }
     if (!Pages[p]) p = 'home';
     if (this.page === 'scan' && p !== 'scan') { Scanner.stop(); document.body.classList.remove('scanning'); }
     this.page = p;
@@ -27,9 +29,9 @@ const App = {
     old.replaceWith(v);
     this.state.arg = arg;
     Pages[p](v, arg);
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepScroll ? y : 0);
   },
-  refresh() { this.go(this.page, this.state.arg, true); },
+  refresh() { this.go(this.page, this.state.arg, true, true); },   // байрлалаа хадгална
   examOptions(sel, withEmpty) {
     return (withEmpty ? '<option value="">— сонгох —</option>' : '') +
       DB.data.exams.map(e => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}</option>`).join('');

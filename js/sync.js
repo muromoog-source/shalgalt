@@ -154,12 +154,12 @@ const Sync = {
       const k = r.kind + '|' + r.id, cur = m.docs[k];
       if (cur && cur.t && Date.parse(cur.t) >= Date.parse(r.updated_at)) continue;
       if (r.kind === 'settings') {
-        if (!r.deleted && r.data) { d.settings = Object.assign({}, d.settings, r.data); changed = true; }
+        if (!r.deleted && r.data) { const nv = Object.assign({}, d.settings, r.data); if (JSON.stringify(nv) !== JSON.stringify(d.settings)) { d.settings = nv; changed = true; } }
       } else if (lists[r.kind]) {
         const [arr, key] = lists[r.kind];
         const i = arr.findIndex(x => String(key(x)) === r.id);
         if (r.deleted) { if (i >= 0) { arr.splice(i, 1); changed = true; } }
-        else if (i >= 0) { arr[i] = r.data; changed = true; }
+        else if (i >= 0) { if (JSON.stringify(arr[i]) !== JSON.stringify(r.data)) { arr[i] = r.data; changed = true; } }  // ижил бол юу ч хийхгүй
         else { arr.push(r.data); changed = true; }
       }
       m.docs[k] = { h: r.deleted ? 'del' : this.hash(JSON.stringify(r.data)), t: r.updated_at, del: r.deleted || undefined };
@@ -171,13 +171,25 @@ const Sync = {
     }
   },
 
+  /* Шинэ өгөгдөл ирэхэд хуудсыг шууд дахин зурахгүй: ажиллаж байгаа хүнийг саатуулахгүйн тулд
+     доод талд «Шинэчлэх» товч гаргана. Нүүр, уншуулах хуудсанд чимээгүй шинэчилнэ. */
+  pending: 0,
   refreshUi() {
     clearTimeout(this.rt);
     this.rt = setTimeout(() => {
-      if (document.querySelector('.modal-wrap')) return;
       const p = App.page;
-      if (p === 'scan') { if (typeof drawRecent === 'function') drawRecent(); }
-      else if (['home', 'students', 'bank', 'exams', 'analysis'].includes(p)) App.refresh();
+      if (p === 'scan') { if (typeof drawRecent === 'function') drawRecent(); return; }
+      if (p === 'home' && !document.querySelector('.modal-wrap')) { App.refresh(); return; }
+      if (!['students', 'bank', 'exams', 'analysis'].includes(p)) return;
+      this.pending++;
+      let b = document.getElementById('syncNew');
+      if (!b) {
+        b = document.createElement('button');
+        b.id = 'syncNew'; b.className = 'sync-new';
+        b.onclick = () => { this.pending = 0; b.remove(); App.refresh(); };
+        document.body.appendChild(b);
+      }
+      b.innerHTML = `🔄 Шинэ өгөгдөл ирлээ${this.pending > 1 ? ' (' + this.pending + ')' : ''} — <b>Шинэчлэх</b>`;
     }, 400);
   },
 
