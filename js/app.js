@@ -959,17 +959,32 @@ Pages.analysis = v => {
   const st = App.state.ana = Object.assign({ exam: (DB.data.exams.find(e => DB.data.results.some(r => r.examId === e.id)) || DB.data.exams[0] || {}).id, cls: '', variant: 0, sort: 'p' }, App.state.ana || {});
   const e = DB.exam(st.exam);
   if (!e) { v.innerHTML = '<div class="card empty">Шалгалт алга</div>'; return; }
-  const all = ANA.rows(e);
+  const allRows = ANA.rows(e);
+  // ангийн түвшин: 10, 11, 12 эсвэл «Бусад»
+  const gkey = c => { const n = parseInt(c, 10); return [10, 11, 12].includes(n) ? String(n) : 'other'; };
+  const gname = k => k === 'other' ? 'Бусад' : k + '-р анги';
+  const gkeys = [...new Set(allRows.map(x => gkey(x.cls)))].sort((a, b) => a === 'other' ? 1 : b === 'other' ? -1 : a - b);
+  if (st.grade && !gkeys.includes(st.grade)) st.grade = '';
+  st.sel = st.sel instanceof Set ? st.sel : new Set(st.sel || []);
+  if (!st.sel.size) st.onlySel = false;
+  const all = allRows.filter(x => (!st.grade || gkey(x.cls) === st.grade) && (!st.onlySel || st.sel.has(x.code)));
   const classes = [...new Set(all.map(x => x.cls))].sort(byClass);
+  if (st.cls && !classes.includes(st.cls)) st.cls = '';
   const rows = all.filter(x => !st.cls || x.cls === st.cls);
   const S = ANA.summary(rows);
+  const filterTitle = [st.grade ? gname(st.grade) : '', st.cls ? st.cls + ' анги' : '', st.onlySel ? `сонгосон ${rows.length} сурагч` : ''].filter(Boolean).join(' · ') || 'Бүх сурагч';
   v.innerHTML = pageHead('Анализ', 'Анги, хувилбар, даалгавар, сэдэв бүрийн гүйцэтгэл. Excel тайлан татаж эсвэл хэвлэж болно.') + `
   <div class="card no-print"><div class="row">
     <label class="f grow">Шалгалт<select id="anE">${App.examOptions(st.exam)}</select></label>
-    <label class="f">Анги<select id="anC"><option value="">Бүх анги (${all.length})</option>${classes.map(c => `<option ${c === st.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-    <button class="btn" id="anX">📤 Excel тайлан</button><button class="btn" id="anP">🖨 Хэвлэх</button></div></div>
+    <label class="f">Анги<select id="anC"><option value="">${st.grade ? gname(st.grade) + ' бүгд' : 'Бүх анги'} (${all.length})</option>${classes.map(c => `<option ${c === st.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <button class="btn" id="anX">📤 Excel тайлан</button><button class="btn" id="anP">🖨 Хэвлэх</button></div>
+    <div class="row" style="margin-top:12px">
+      <div class="seg" id="anG"><button data-g="" class="${!st.grade ? 'on' : ''}">Бүгд (${allRows.length})</button>${gkeys.map(k => `<button data-g="${k}" class="${st.grade === k ? 'on' : ''}">${gname(k)} (${allRows.filter(x => gkey(x.cls) === k).length})</button>`).join('')}</div>
+      <button class="btn" id="anSel">☑ Сурагч сонгох${st.sel.size ? ` <b>(${st.sel.size})</b>` : ''}</button>
+      <label class="pill ${st.sel.size ? '' : 'dis'}"><input type="checkbox" id="anOnly" ${st.onlySel ? 'checked' : ''} ${st.sel.size ? '' : 'disabled'}> Зөвхөн чагталсан сурагчид</label>
+    </div></div>
   ${!rows.length ? '<div class="card empty">Энэ шалгалтад үр дүн алга. "Уншуулах" хэсгээс хариултын хуудсуудыг уншуулна уу.</div>' : `
-  <h2>${esc(e.name)} — ${st.cls ? esc(st.cls) + ' анги' : 'Бүх анги'}</h2>
+  <h2>${esc(e.name)} — ${esc(filterTitle)}</h2>
   <div class="grid-stats">
     <div class="stat"><b>${S.n}</b><span>Шалгалт өгсөн</span></div>
     <div class="stat"><b>${fmtNum(S.mean)}</b><span>Дундаж оноо (${fmtNum(S.maxPts)}-аас)</span></div>
@@ -1001,6 +1016,9 @@ Pages.analysis = v => {
 
   $('#anE').onchange = ev => { st.exam = ev.target.value; st.cls = ''; st.variant = 0; App.refresh(); };
   $('#anC').onchange = ev => { st.cls = ev.target.value; App.refresh(); };
+  $('#anG').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; st.grade = b.dataset.g; st.cls = ''; App.refresh(); };
+  $('#anOnly').onchange = ev => { st.onlySel = ev.target.checked; App.refresh(); };
+  $('#anSel').onclick = () => pickStudents(allRows.filter(x => !st.grade || gkey(x.cls) === st.grade), st);
   $('#anP').onclick = () => { App.setPageSize('A4 portrait', '12mm'); document.body.classList.add('print-view'); setTimeout(() => window.print(), 200); };
   $('#anX').onclick = () => exportAnalysis(e, all, classes);
   if (!rows.length) return;
@@ -1031,15 +1049,21 @@ Pages.analysis = v => {
   const stTable = () => {
     const sorted = [...rows].sort(st.sort === 'name' ? (a, b) => collator.compare(a.name, b.name) : st.sort === 'cls' ? (a, b) => byClass(a.cls, b.cls) || b.p - a.p : (a, b) => b.p - a.p);
     const tp = [...new Set(e.variants.flat().map(id => (DB.q(id) || {}).topic).filter(Boolean))];
-    $('#stTbl').innerHTML = `<table class="t"><tr><th>Байр</th><th>Код</th><th data-s="name" style="cursor:pointer">Нэр ⇅</th><th data-s="cls" style="cursor:pointer">Анги ⇅</th><th class="c">Хув.</th><th class="num" data-s="p" style="cursor:pointer">Оноо ⇅</th><th class="num">%</th><th class="c">Үнэлгээ</th>${tp.map(t => `<th class="num small">${esc(t)}</th>`).join('')}</tr>
+    $('#stTbl').innerHTML = `<table class="t"><tr><th class="c"><input type="checkbox" id="selAll" title="Бүгдийг чагтлах" ${sorted.length && sorted.every(x => st.sel.has(x.code)) ? 'checked' : ''}></th><th>Байр</th><th>Код</th><th data-s="name" style="cursor:pointer">Нэр ⇅</th><th data-s="cls" style="cursor:pointer">Анги ⇅</th><th class="c">Хув.</th><th class="num" data-s="p" style="cursor:pointer">Оноо ⇅</th><th class="num">%</th><th class="c">Үнэлгээ</th>${tp.map(t => `<th class="num small">${esc(t)}</th>`).join('')}</tr>
       ${sorted.map((x, i) => { const byT = {}; x.qs.forEach((q, k) => { const o = byT[q.topic] = byT[q.topic] || [0, 0]; o[0] += x.g.details[k].s; o[1] += +q.points; });
-        return `<tr data-c="${esc(x.code)}" style="cursor:pointer"><td>${i + 1}</td><td class="code">${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.cls)}</td><td class="c">${x.variant}</td>
+        return `<tr data-c="${esc(x.code)}" style="cursor:pointer"><td class="c"><input type="checkbox" data-sel="${esc(x.code)}" ${st.sel.has(x.code) ? 'checked' : ''}></td><td>${i + 1}</td><td class="code">${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.cls)}</td><td class="c">${x.variant}</td>
         <td class="num"><b>${fmtNum(x.score)}</b></td><td class="num">${fmtNum(x.p)}%</td><td class="c"><span class="badge ${x.p >= 70 ? 'easy' : x.p >= 60 ? 'mid' : 'hard'}">${letterGrade(x.p)}</span></td>
         ${tp.map(t => `<td class="num small">${byT[t] ? fmtNum(pct(byT[t][0], byT[t][1]), 0) + '%' : '–'}</td>`).join('')}</tr>`; }).join('')}</table>`;
     $('#stTbl').onclick = ev => {
+      if (ev.target.id === 'selAll') { sorted.forEach(x => ev.target.checked ? st.sel.add(x.code) : st.sel.delete(x.code)); stTable(); selInfo(); return; }
+      if (ev.target.dataset.sel) { const c = ev.target.dataset.sel; ev.target.checked ? st.sel.add(c) : st.sel.delete(c); selInfo(); return; }
       const s = ev.target.dataset.s; if (s) { st.sort = s; stTable(); return; }
       const tr = ev.target.closest('tr[data-c]'); if (tr) studentDetail(rows.find(x => x.code === tr.dataset.c));
     };
+  };
+  const selInfo = () => {
+    const b = $('#anSel'); if (b) b.innerHTML = `☑ Сурагч сонгох${st.sel.size ? ` <b>(${st.sel.size})</b>` : ''}`;
+    const o = $('#anOnly'); if (o) { o.disabled = !st.sel.size; o.closest('.pill').classList.toggle('dis', !st.sel.size); }
   };
   stTable();
 
@@ -1065,6 +1089,42 @@ function studentDetail(x) {
     <div class="score-big">${fmtNum(x.score)}<span class="mut" style="font-size:16px">/${fmtNum(x.max)} · ${fmtNum(x.p)}% · ${letterGrade(x.p)}</span></div>
     <table class="t" style="margin-top:10px"><tr><th>№</th><th>Сэдэв</th><th class="c">Хариулт</th><th class="c">Зөв</th><th class="num">Оноо</th></tr>
     ${x.qs.map((q, i) => { const d = x.g.details[i]; return `<tr style="background:${d.ok ? '#f0fdf4' : d.s > 0 ? '#fffbeb' : '#fef2f2'}"><td>${i + 1}</td><td class="small">${esc(q.topic)}</td><td class="c code">${esc(x.r.answers[i] || '–')}</td><td class="c code">${esc(q.answer)}</td><td class="num">${fmtNum(d.s)}/${fmtNum(+q.points)}</td></tr>`; }).join('')}</table>`, { wide: true });
+}
+
+/* Анализд оруулах сурагчдыг ангиар нь бүлэглэн чагтлах цонх */
+function pickStudents(list, st) {
+  const sel = new Set(st.sel);
+  const byCls = {};
+  list.forEach(x => (byCls[x.cls] = byCls[x.cls] || []).push(x));
+  const clsList = Object.keys(byCls).sort(byClass);
+  const m = modal(`<h2>Анализд оруулах сурагчид</h2>
+    <div class="row"><input type="search" id="psQ" placeholder="Нэр эсвэл кодоор хайх" class="grow">
+      <button class="btn sm" id="psAll">Бүгдийг</button><button class="btn sm" id="psNone">Цэвэрлэх</button></div>
+    <div id="psList" style="max-height:58vh;overflow:auto;margin-top:10px"></div>
+    <div class="row end" style="margin-top:12px"><span class="mut" id="psCnt"></span><button class="btn pri" id="psOk">Анализ харах</button></div>`, { wide: true });
+  const E = q => $(q, m.el);
+  const draw = () => {
+    const q = E('#psQ').value.trim().toLowerCase();
+    E('#psList').innerHTML = clsList.map(c => {
+      const xs = byCls[c].filter(x => !q || (x.name + ' ' + x.code).toLowerCase().includes(q)).sort((a, b) => collator.compare(a.name, b.name));
+      if (!xs.length) return '';
+      const allOn = xs.every(x => sel.has(x.code));
+      return `<div class="card" style="padding:10px;margin-bottom:8px"><label class="chk" style="font-weight:700"><input type="checkbox" data-cls="${esc(c)}" ${allOn ? 'checked' : ''}> ${esc(c)} <span class="mut">(${xs.length})</span></label>
+        <div class="ps-grid">${xs.map(x => `<label class="pill"><input type="checkbox" data-code="${esc(x.code)}" ${sel.has(x.code) ? 'checked' : ''}> ${esc(x.name)} <span class="mut">${fmtNum(x.p, 0)}%</span></label>`).join('')}</div></div>`;
+    }).join('') || '<div class="empty">Олдсонгүй</div>';
+    E('#psCnt').textContent = sel.size + ' сурагч сонгосон';
+  };
+  draw();
+  E('#psQ').oninput = draw;
+  E('#psList').onchange = ev => {
+    const t = ev.target;
+    if (t.dataset.code) t.checked ? sel.add(t.dataset.code) : sel.delete(t.dataset.code);
+    if (t.dataset.cls) byCls[t.dataset.cls].forEach(x => t.checked ? sel.add(x.code) : sel.delete(x.code));
+    draw();
+  };
+  E('#psAll').onclick = () => { list.forEach(x => sel.add(x.code)); draw(); };
+  E('#psNone').onclick = () => { sel.clear(); draw(); };
+  E('#psOk').onclick = () => { st.sel = sel; st.onlySel = sel.size > 0; st.cls = ''; m.close(); App.refresh(); };
 }
 
 function exportAnalysis(e, all, classes) {
