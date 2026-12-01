@@ -1,41 +1,54 @@
 // «Б» багц шалгалтын материалыг PDF болгох (сайтад оруулахгүй).
 //   node tools/make_pdf_b.js <гаралтын хавтас>
+// Хувилбар бүрийг яг MAX нүүрт багтаана (шаардлагатай бол үсэг, зайг нягтруулна).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'pdf'));
+const MAX = 4;
 fs.mkdirSync(OUT, { recursive: true });
-const B = JSON.parse(fs.readFileSync(path.join(__dirname, 'bank_b.json'), 'utf-8'));
+const PDF = { printBackground: true, preferCSSPageSize: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } };
 
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   page.on('pageerror', e => console.log('PAGEERR', e.message));
   await page.goto('file://' + path.join(ROOT, 'index.html'));
-  await page.evaluate(B => {
-    DB.data.questions.push(...B.questions);
-    DB.data.exams.push(...B.exams);
-    Object.assign(DB.data.settings, { school: 'Мандал 4-р сургууль', approver: 'М.Баянбулаг' });
-  }, B);
-  const jobs = [
-    ['phys10b', 'Физик_10_Дулаан_Б'], ['phys11b', 'Физик_11_Молекул_физик_Б']
-  ];
-  for (const [id, name] of jobs) {
-    for (const [paper, suffix, fmt] of [['a5', 'A5', { width: '148mm', height: '210mm' }], ['a4x2', 'A4_2хуудас', { width: '297mm', height: '210mm' }]]) {
-      await page.evaluate(([id, paper]) => { App.state.print = { exam: id, mode: 'variant', withSheet: false, paper, vars: null }; App.go('print'); }, [id, paper]);
-      await page.evaluate(() => buildPrint(App.state.print));
-      await page.evaluate(p => App.setPageSize(p === 'a4x2' ? 'A4 landscape' : 'A5 portrait'), paper);
-      await page.waitForTimeout(800);
-      const n = await page.$$eval('#printRoot .page', a => a.length);
-      await page.pdf(Object.assign({ path: path.join(OUT, `${name}_материал_${suffix}.pdf`), printBackground: true, preferCSSPageSize: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } }, fmt));
-      console.log(name, suffix, n, 'A5 хуудас');
+  await page.evaluate(() => Object.assign(DB.data.settings, { school: 'Мандал 4-р сургууль', approver: 'М.Баянбулаг' }));
+  const build = async (id, vars, paper) => {
+    const info = await page.evaluate(async ([id, vars, paper, MAX]) => {
+      App.state.print = { exam: id, mode: 'variant', withSheet: true, paper, vars, maxPages: MAX };
+      App.go('print');
+      await buildPrint(App.state.print);
+      App.setPageSize(paper === 'a4x2' ? 'A4 landscape' : 'A5 portrait');
+      return [...document.querySelectorAll('#printRoot .page')].map(p => p.classList.contains('sheet') ? 'sheet' : p.querySelector('.m-foot').textContent);
+    }, [id, vars, paper, MAX]);
+    await page.waitForTimeout(500);
+    return info;
+  };
+  for (const [id, name] of [['phys10b2', 'Физик_10_Дулаан_Б'], ['phys11b2', 'Физик_11_Молекул_физик_Б']]) {
+    // хувилбар тус бүр (A5)
+    for (let v = 0; v < 4; v++) {
+      const vars = [0, 1, 2, 3].map(i => i === v);
+      const feet = await build(id, vars, 'a5');
+      const levels = await page.evaluate(() => [...new Set([...document.querySelectorAll('#printRoot .page.material')].map(p => (p.className.match(/c(\d)/) || [0, 0])[1]))]);
+      await page.pdf(Object.assign({ path: path.join(OUT, `${name}_хувилбар${v + 1}_A5.pdf`) }, PDF));
+      console.log(name, 'хувилбар', v + 1, feet.length, 'нүүр', 'нягтрал', levels.join(','));
     }
-    // зөв хариултын түлхүүр (зөвхөн хүснэгт)
-    await page.evaluate(id => { App.state.print = { exam: id, mode: 'key', paper: 'a5', vars: null }; App.go('print'); }, id);
-    await page.evaluate(() => buildPrint(App.state.print));
-    await page.evaluate(() => { document.querySelectorAll('#printRoot .page.sheet').forEach(x => x.remove()); App.setPageSize('A5 portrait'); });
-    await page.pdf({ path: path.join(OUT, `${name}_түлхүүр_A5.pdf`), width: '148mm', height: '210mm', printBackground: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
-    console.log(name, 'түлхүүр');
+    // 4 хувилбар нэг файлд (A5 ба A4 дээр 2)
+    for (const [paper, suffix] of [['a5', 'A5'], ['a4x2', 'A4_2хуудас']]) {
+      const feet = await build(id, [true, true, true, true], paper);
+      await page.pdf(Object.assign({ path: path.join(OUT, `${name}_4хувилбар_${suffix}.pdf`) }, PDF));
+      console.log(name, suffix, feet.length, 'A5 нүүр');
+    }
+    // зөв хариултын түлхүүр
+    await page.evaluate(async id => {
+      App.state.print = { exam: id, mode: 'key', paper: 'a5', vars: null }; App.go('print');
+      await buildPrint(App.state.print);
+      document.querySelectorAll('#printRoot .page.sheet').forEach(x => x.remove());
+      App.setPageSize('A5 portrait');
+    }, id);
+    await page.pdf(Object.assign({ path: path.join(OUT, `${name}_түлхүүр_A5.pdf`) }, PDF));
   }
   await browser.close();
 })();

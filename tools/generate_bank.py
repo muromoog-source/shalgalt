@@ -17,7 +17,9 @@ os.makedirs(IMG, exist_ok=True)
 LET = "ABCDE"
 QUESTIONS = []
 EXAMS = {}
-SET = ""   # "" = үндсэн багц, "b" = Б багц
+SET = ""   # "" = үндсэн багц, "b2" = Б багц
+SKIP = set()      # (анги, slot) — тухайн багцад орохгүй даалгаврууд
+FILL_PTS = None   # нөхөх даалгаврын оноог дарж тогтоох
 
 
 def ex_list(grade):
@@ -41,6 +43,8 @@ def sci(mant, exp):
 
 
 def add_mc(grade, slot, var, topic, text, correct, distractors, image="", points=1):
+    if (grade, slot) in SKIP:
+        return
     opts = [correct]
     for d in distractors:
         if d not in opts:
@@ -59,6 +63,9 @@ def add_mc(grade, slot, var, topic, text, correct, distractors, image="", points
 
 
 def add_fill(grade, slot, var, topic, text, answer, image="", points=3):
+    if (grade, slot) in SKIP:
+        return
+    points = FILL_PTS or points
     """text дотор [ab] гэх мэт үсгэн нүднүүд; answer = '12,345' бүлгүүд"""
     import re
     blanks = re.findall(r"\[([a-zA-Z]+)\]", text)
@@ -707,7 +714,7 @@ exec(open(os.path.join(ROOT, 'tools', 'bank_set_b.py'), encoding='utf-8').read()
 # =================================================================== гаралт
 exams = []
 for g, st, name in [(10, "", "Физик 10-р анги — Дулаан (40 мин)"), (11, "", "Физик 11-р анги — Молекул физик, термодинамик (40 мин)"),
-                    (10, "b", "Физик 10-р анги — Дулаан (40 мин) · Б"), (11, "b", "Физик 11-р анги — Молекул физик, термодинамик (40 мин) · Б")]:
+                    (10, "b2", "Физик 10-р анги — Дулаан · Б (25 оноо)"), (11, "b2", "Физик 11-р анги — Молекул физик, термодинамик · Б (25 оноо)")]:
     exams.append(dict(id="phys%d%s" % (g, st), name=name, grade=g, subject="Физик", duration=40,
                       variants=EXAMS[(g, st)], builtin=True, fillMode="write"))
 
@@ -723,12 +730,7 @@ def _embed(qs):
         out.append(q)
     return out
 
-# «Б» багц сайтад орохгүй — зөвхөн хэвлэх PDF-д (tools/make_pdf_b.js) зориулж тусад нь хадгална
-with open(os.path.join(ROOT, "tools", "bank_b.json"), "w", encoding="utf-8") as f:
-    json.dump(dict(questions=_embed([q for q in QUESTIONS if q["set"] == "b"]), exams=[e for e in exams if e["id"].endswith("b")]), f, ensure_ascii=False)
-QUESTIONS[:] = [q for q in QUESTIONS if q["set"] != "b"]
-exams = [e for e in exams if not e["id"].endswith("b")]
-bank = dict(version=3, questions=_embed(QUESTIONS), exams=exams)
+bank = dict(version=4, questions=_embed(QUESTIONS), exams=exams)
 with open(os.path.join(ROOT, "data", "bank.js"), "w", encoding="utf-8") as f:
     f.write("// Автоматаар үүсгэсэн: tools/generate_bank.py\nwindow.DEFAULT_BANK = ")
     json.dump(bank, f, ensure_ascii=False, indent=1)
