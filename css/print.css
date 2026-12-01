@@ -92,4 +92,24 @@
 .m-ap-t b { font-size: 9pt; letter-spacing: .3mm; }
 .m-sig { margin-top: 5mm; white-space: nowrap; }
 .m-line { display: inline-block; width: 17mm; border-bottom: .25mm solid #000; margin-right: 1.5mm; }
-.m-stamp { position: absolute; left: 0; top: 0; width: 21mm; height: 21mm; border: .25mm dashed #bbb; border-radius: 50%; display: grid; place-items: center; font-size: 6.5pt; color: #bbb; }
+.m-stamp { position: absolute; left: 0; top: 0; width: 21mm; height: 21mm; }  /* тамга дарах хоосон зай */
+
+/* Хуудсанд багтаах нягтруулалтын шатууд (fitMaterial) */
+.page.material.c1 .m-body { font-size: 10pt; line-height: 1.22; }
+.page.material.c1 .q-block { margin-bottom: 2mm; }
+.page.material.c1 .q-img { max-height: 34mm; max-width: 40mm; }
+.page.material.c2 { padding: 8mm 9mm 9mm 10mm; }
+.page.material.c2 .m-body { font-size: 9.6pt; line-height: 1.18; height: 190mm; }
+.page.material.c2 .q-block { margin-bottom: 1.6mm; }
+.page.material.c2 .q-img { max-height: 30mm; max-width: 37mm; }
+.page.material.c2 .q-opts { gap: .3mm 3mm; margin-top: .6mm; }
+.page.material.c2 .m-approve { height: 17mm; } .page.material.c2 .m-stamp { width: 17mm; height: 17mm; } .page.material.c2 .m-sig { margin-top: 3mm; }
+.page.material.c3, .page.material.c4 { padding: 7mm 8mm 8mm 9mm; }
+.page.material.c3 .m-body { font-size: 9.2pt; line-height: 1.15; height: 192mm; }
+.page.material.c4 .m-body { font-size: 8.8pt; line-height: 1.12; height: 193mm; }
+.page.material.c3 .q-block, .page.material.c4 .q-block { margin-bottom: 1.3mm; }
+.page.material.c3 .q-img, .page.material.c4 .q-img { max-height: 27mm; max-width: 34mm; }
+.page.material.c3 .q-opts, .page.material.c4 .q-opts { gap: .2mm 3mm; margin-top: .4mm; }
+.page.material.c3 .m-approve, .page.material.c4 .m-approve { height: 15mm; } .page.material.c3 .m-stamp, .page.material.c4 .m-stamp { width: 15mm; height: 15mm; }
+.page.material.c3 .m-sig, .page.material.c4 .m-sig { margin-top: 2.5mm; }
+.page.material.c3 .m-head, .page.material.c4 .m-head { padding: 1.4mm 2.5mm; margin-bottom: 2mm; }

@@ -657,7 +657,8 @@ Pages.print = v => {
     const clsSel = `<label class="f">Анги<select id="prC">${App.classOptions(st.cls, '— анги сонгох —')}</select></label>`;
     let h = '';
     if (st.mode === 'blank') h = varChecks + `<label class="f">Хувилбар бүрээс хэдэн хуудас<input type="number" id="prCp" min="1" value="${st.copies}" style="width:90px"></label>`;
-    if (st.mode === 'variant') h = varChecks + `<label class="pill big"><input type="checkbox" id="prWs" ${st.withSheet ? 'checked' : ''}> Материалын ард хариултын хуудас</label>`;
+    if (st.mode === 'variant') h = varChecks + `<label class="pill big"><input type="checkbox" id="prWs" ${st.withSheet ? 'checked' : ''}> Материалын ард хариултын хуудас</label>
+      <label class="f">Хувилбар бүрийг (хариултын хуудастай нь) хамгийн ихдээ хэдэн нүүрт багтаах<input type="number" id="prMax" min="1" max="20" value="${st.maxPages || ''}" placeholder="жишээ: 4" style="width:110px"></label>`;
     if (st.mode === 'class' || st.mode === 'sheets') h = clsSel + `<label class="f">Хувилбар хуваарилах<select id="prA"><option value="cycle">Ээлжлэн (1, 2, 3, 4, 1, …)</option>
       ${ex ? ex.variants.map((_, i) => `<option value="${i}">Бүгдэд хувилбар ${i + 1}</option>`).join('') : ''}</select></label>
       <label class="pill big"><input type="checkbox" id="prNm" ${st.names ? 'checked' : ''}> Нэр хэвлэх</label>`;
@@ -675,6 +676,7 @@ Pages.print = v => {
     if (t.dataset.vi) st.vars[+t.dataset.vi] = t.checked;
     if (t.id === 'prCp') st.copies = Math.max(1, +t.value || 1);
     if (t.id === 'prWs') st.withSheet = t.checked;
+    if (t.id === 'prMax') st.maxPages = Math.max(0, +t.value || 0);
     if (t.id === 'prA') st.assign = t.value;
     if (t.id === 'prNm') st.names = t.checked;
     if (t.id === 'prC') st.cls = t.value;
@@ -698,7 +700,12 @@ async function buildPrint(st) {
     for (const vi of vlist) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
   } else if (st.mode === 'variant') {
     for (const vi of vlist) {
-      pages += appendMaterial(root, e, vi, null, st.withSheet);
+      if (st.maxPages) {
+        const lim = Math.max(1, st.maxPages - (st.withSheet ? 1 : 0));   // хариултын хуудас 1 нүүр эзэлнэ
+        const f = fitMaterial(root, e, vi, null, st.withSheet, lim);
+        pages += f.pages;
+        if (f.pages > lim) toast(`Хувилбар ${vi + 1}: ${st.maxPages} нүүрт багтсангүй (${f.pages} нүүр)`, 'warn', 6000);
+      } else pages += appendMaterial(root, e, vi, null, st.withSheet);
       if (st.withSheet) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
     }
   } else if (st.mode === 'class' || st.mode === 'sheets') {

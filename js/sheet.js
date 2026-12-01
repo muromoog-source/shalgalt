@@ -184,7 +184,7 @@ function materialHeader(exam, vi, student) {
   const S = DB.data.settings, sch = S.school;
   const max = DB.variantQuestions(exam, vi).reduce((a, q) => a + (+q.points || 0), 0);
   const approve = S.approver ? `<div class="m-approve">
-      <div class="m-stamp">Тамга</div>
+      <div class="m-stamp"></div>
       <div class="m-ap-t"><b>БАТЛАВ.</b>${S.approverTitle ? `<div>${esc(S.approverTitle)}</div>` : ''}
         <div class="m-sig"><span class="m-line"></span>${esc(S.approver)}</div></div>
     </div>` : '';
@@ -199,13 +199,28 @@ function materialHeader(exam, vi, student) {
   </div>`;
 }
 
+/* Хувилбарыг maxPages хуудсанд багтаах: эхлээд ердийн хэмжээгээр, хэтэрвэл үсэг, зайг шат шатаар нягтруулна */
+function fitMaterial(root, exam, vi, student, withSheet, maxPages) {
+  for (let level = 0; level <= 4; level++) {
+    const tmp = document.createElement('div');
+    root.appendChild(tmp);
+    const n = appendMaterial(tmp, exam, vi, student, withSheet, level);
+    if (n <= maxPages || level === 4) {
+      while (tmp.firstChild) root.insertBefore(tmp.firstChild, tmp);
+      tmp.remove();
+      return { pages: n, level };
+    }
+    tmp.remove();
+  }
+}
+
 /* Контейнер дотор хуудсуудыг үүсгэж, DOM-оор хэмжин хуваана */
-function appendMaterial(root, exam, vi, student, withSheet = true) {
+function appendMaterial(root, exam, vi, student, withSheet = true, level = 0) {
   const qs = DB.variantQuestions(exam, vi);
   const pages = [];
   const newPage = () => {
     const p = document.createElement('div');
-    p.className = 'page material';
+    p.className = 'page material' + (level ? ' c' + level : '');
     p.innerHTML = '<div class="m-body"></div><div class="m-foot"></div>';
     root.appendChild(p);
     pages.push(p);

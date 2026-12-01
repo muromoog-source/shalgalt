@@ -17,7 +17,7 @@ const DB = {
     this.data = d;
     // Шинэ хувилбарт нэмэгдсэн бэлэн асуулт/шалгалтыг нэмэх (устгасныг дахин нэмэхгүй)
     if (window.DEFAULT_BANK) {
-      if (!d.seeded) d.seeded = DEFAULT_BANK.questions.filter(q => !q.set).map(q => q.id).concat(DEFAULT_BANK.exams.filter(e => !/b$/.test(e.id)).map(e => 'exam:' + e.id));
+      if (!d.seeded) d.seeded = DEFAULT_BANK.questions.filter(q => !q.set).map(q => q.id).concat(DEFAULT_BANK.exams.filter(e => /^phys1[01]$/.test(e.id)).map(e => 'exam:' + e.id));
       const seen = new Set(d.seeded), qids = new Set(d.questions.map(q => q.id)), eids = new Set(d.exams.map(e => e.id));
       let added = 0;
       for (const q of DEFAULT_BANK.questions) if (!seen.has(q.id)) { if (!qids.has(q.id)) { d.questions.push(JSON.parse(JSON.stringify(q))); added++; } d.seeded.push(q.id); }
