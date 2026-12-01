@@ -643,7 +643,7 @@ Pages.print = v => {
     </div>
     <div class="card step"><div class="step-h"><span class="num">3</span>Тохиргоо</div>
       <div id="prOpts" class="opts"></div>
-      ${st.mode !== 'codes' ? `<div class="f"><span>Цаас</span><div class="seg" id="prPaper"><button data-p="a4x2" class="${st.paper === 'a4x2' ? 'on' : ''}">A4 дээр 2 хуудас</button><button data-p="a5" class="${st.paper === 'a5' ? 'on' : ''}">A5 цаас</button></div></div>` : ''}
+      ${true ? `<div class="f"><span>Цаас</span><div class="seg" id="prPaper"><button data-p="a4x2" class="${st.paper === 'a4x2' ? 'on' : ''}">A4 дээр 2 хуудас</button><button data-p="a5" class="${st.paper === 'a5' ? 'on' : ''}">A5 цаас</button></div></div>` : ''}
     </div>
   </div>
   <div class="actionbar">
@@ -680,7 +680,7 @@ Pages.print = v => {
     if (t.id === 'prC') st.cls = t.value;
   });
   $('#prPrev').onclick = () => buildPrint(st);
-  $('#prGo').onclick = async () => { if (await buildPrint(st)) { App.setPageSize(st.paper === 'a4x2' && st.mode !== 'codes' ? 'A4 landscape' : 'A5 portrait'); setTimeout(() => window.print(), 300); } };
+  $('#prGo').onclick = async () => { if (await buildPrint(st)) { App.setPageSize(st.paper === 'a4x2' ? 'A4 landscape' : 'A5 portrait'); setTimeout(() => window.print(), 300); } };
 };
 
 async function buildPrint(st) {
@@ -717,13 +717,30 @@ async function buildPrint(st) {
       pages += 2;
     }
   } else if (st.mode === 'codes') {
-    const per = 24;
-    for (let p = 0; p < studs.length; p += per) {
-      root.insertAdjacentHTML('beforeend', `<div class="page plain"><h2>${esc(st.cls)} ангийн кодын жагсаалт ${studs.length > per ? `(${p / per + 1})` : ''}</h2>
-        <p style="font-size:8pt;margin:0 0 2mm">Тасдаж сурагч бүрт өгнө. Багш нууцаар хадгална.</p>
-        <table class="cut">${studs.slice(p, p + per).map((s, i) => `<tr><td style="width:8mm">${p + i + 1}</td><td>${esc(s.last)} ${esc(s.first)}</td><td class="code" style="font-size:12pt;text-align:right">${esc(s.code)}</td></tr>`).join('')}</table></div>`);
-      pages++;
-    }
+    // Мөр бүрийг нэмээд хуудсанд багтаж байгаа эсэхийг хэмжинэ — багтахгүй бол шинэ хуудас (нэг ч сурагч алдагдахгүй)
+    const cpages = [];
+    const newPage = () => {
+      const pg = document.createElement('div');
+      pg.className = 'page plain codes';
+      pg.innerHTML = `<h2>${esc(st.cls)} ангийн кодын жагсаалт <span class="cp-n"></span></h2>
+        <p style="font-size:8pt;margin:0 0 2mm">Тасдаж сурагч бүрт өгнө. Багш нууцаар хадгална.</p><table class="cut"></table>`;
+      root.appendChild(pg); cpages.push(pg);
+      return pg;
+    };
+    let pg = newPage();
+    studs.forEach((s, i) => {
+      const row = `<tr><td style="width:8mm">${i + 1}</td><td>${esc(s.last)} ${esc(s.first)}</td><td class="code" style="font-size:12pt;text-align:right">${esc(s.code)}</td></tr>`;
+      pg.querySelector('table').insertAdjacentHTML('beforeend', row);
+      if (pg.scrollHeight > pg.clientHeight + 1 && pg.querySelectorAll('tr').length > 1) {
+        const trs = pg.querySelectorAll('tr'); trs[trs.length - 1].remove();
+        pg = newPage();
+        pg.querySelector('table').insertAdjacentHTML('beforeend', row);
+      }
+    });
+    cpages.forEach((x, k) => { x.querySelector('.cp-n').textContent = cpages.length > 1 ? `(${k + 1}/${cpages.length})` : ''; });
+    const printed = root.querySelectorAll('.page.codes tr').length;
+    if (printed !== studs.length) toast(`Анхаар: ${studs.length} сурагчаас ${printed} нь хуудсанд орсон`, 'err', 8000);
+    pages += cpages.length;
   }
   if (!pages) { toast('Хэвлэх зүйл алга', 'warn'); return false; }
   // бүх зураг бүрэн ачаалагдаж дүрслэгдсэн эсэхийг хүлээх (хэвлэхэд зураг алга болохоос сэргийлнэ)
@@ -731,7 +748,7 @@ async function buildPrint(st) {
   await Promise.all(imgs.map(i => (i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; })).then(() => i.decode ? i.decode().catch(() => {}) : 0)));
   const bad = imgs.filter(i => !i.naturalWidth);
   if (bad.length) toast(`${bad.length} зураг ачаалагдсангүй: ${esc(bad[0].getAttribute('src').slice(0, 60))}`, 'err', 6000);
-  if (st.paper === 'a4x2' && st.mode !== 'codes') {   // 2 A5-ийг нэг A4 (хэвтээ) дээр
+  if (st.paper === 'a4x2') {   // 2 A5-ийг нэг A4 (хэвтээ) дээр
     const all = [...root.children];
     root.textContent = '';
     for (let i = 0; i < all.length; i += 2) {
