@@ -17,20 +17,26 @@
     <div class="brand" onclick="App.go('home')"><span class="logo">✓</span><span>Шалгалт<small>Мандал 4-р сургууль</small></span></div>
     <nav class="tabs" id="tabs">
       <button data-p="home"><i>🏠</i><span>Нүүр</span></button>
-      <button data-p="students"><i>👥</i><span>Сурагчид</span></button>
-      <button data-p="bank"><i>📚</i><span>Асуулт</span></button>
-      <button data-p="exams"><i>📝</i><span>Шалгалт</span></button>
+      <span class="nav-sep" title="Бэлтгэл"></span>
+      <button data-p="students" class="m-hide"><i>👥</i><span>Сурагчид</span></button>
+      <button data-p="bank" class="m-hide"><i>📚</i><span>Асуулт</span></button>
+      <button data-p="exams" class="m-hide"><i>📝</i><span>Шалгалт</span></button>
+      <span class="nav-sep" title="Шалгалт авах"></span>
       <button data-p="print"><i>🖨</i><span>Хэвлэх</span></button>
       <button data-p="scan"><i>📷</i><span>Уншуулах</span></button>
-      <button data-p="analysis"><i>📊</i><span>Анализ</span></button>
-      <button data-p="settings"><i>⚙</i><span>Тохиргоо</span></button>
+      <span class="nav-sep" title="Үр дүн"></span>
+      <button data-p="results"><i>📋</i><span>Үр дүн</span></button>
+      <button data-p="analysis" class="m-hide"><i>📊</i><span>Анализ</span></button>
+      <span class="nav-sep"></span>
+      <button data-p="settings" class="m-hide"><i>⚙</i><span>Тохиргоо</span></button>
+      <button data-p="__more" class="m-only"><i>☰</i><span>Цэс</span></button>
     </nav>
     <span id="syncDot" class="sync-dot" onclick="App.go('settings')"></span>
   </div>
 </header>
 <main id="view"></main>
 <div id="printRoot"></div>
-<footer class="foot" id="foot">Мандал 4-р сургуулийн шалгалтын системийн туршилт · v1.13</footer>
+<footer class="foot" id="foot">Мандал 4-р сургуулийн шалгалтын системийн туршилт · v1.15</footer>
 
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/jsQR.js"></script>

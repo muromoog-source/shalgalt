@@ -41,6 +41,16 @@ const PDF = { printBackground: true, preferCSSPageSize: true, margin: { top: 0, 
       await page.pdf(Object.assign({ path: path.join(OUT, `${name}_4хувилбар_${suffix}.pdf`) }, PDF));
       console.log(name, suffix, feet.length, 'A5 нүүр');
     }
+    // бүх хувилбарт ижил хоосон хариултын хуудас (олшруулахад): A5 1 ширхэг, A4 дээр 2
+    for (const [paper, suffix, copies] of [['a5', 'A5', 1], ['a4x2', 'A4_2хуудас', 2]]) {
+      await page.evaluate(async ([id, paper, copies]) => {
+        App.state.print = { exam: id, mode: 'blank', paper, copies, vars: null }; App.go('print');
+        await buildPrint(App.state.print);
+        App.setPageSize(paper === 'a4x2' ? 'A4 landscape' : 'A5 portrait');
+      }, [id, paper, copies]);
+      await page.waitForTimeout(300);
+      await page.pdf(Object.assign({ path: path.join(OUT, `${name}_хоосон_хариултын_хуудас_${suffix}.pdf`) }, PDF));
+    }
     // зөв хариултын түлхүүр
     await page.evaluate(async id => {
       App.state.print = { exam: id, mode: 'key', paper: 'a5', vars: null }; App.go('print');
