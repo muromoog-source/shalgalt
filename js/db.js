@@ -77,6 +77,28 @@ const DB = {
       if (!used.has(c)) return c;
     }
   },
+  /* Анги бүрт дараалалтай код олгох. Ангиудыг 1А, 1Б … 12В дарааллаар эрэмбэлж эхний 2 оронг 10, 11, 12 … гэж,
+     сүүлийн 2 оронг ангийн жагсаалтын (овог, нэрийн цагаан толгойн) дугаараар өгнө. Жишээ: 4305 = 34-р анги, 5-р сурагч.
+     Үр дүнгүүд шинэ кодод шилжинэ. Буцаах утга: { prefix: {анги: '43'}, changed } */
+  assignSequentialCodes() {
+    const classes = [...new Set(this.data.students.map(s => s.cls))].sort(byClass);
+    if (classes.length > 89) throw new Error('Анги 89-өөс олон байна');
+    const map = new Map(), prefix = {};
+    classes.forEach((c, i) => {
+      const pre = 10 + i;
+      prefix[c] = String(pre);
+      const list = this.data.students.filter(s => s.cls === c).sort(byName);
+      if (list.length > 99) throw new Error(c + ' ангид 99-өөс олон сурагч байна');
+      list.forEach((s, k) => map.set(s, String(pre * 100 + k + 1)));
+    });
+    const old2new = new Map();
+    let changed = 0;
+    for (const [s, code] of map) { if (s.code !== code) { old2new.set(s.code, code); changed++; } }
+    for (const [s, code] of map) s.code = code;
+    this.data.results.forEach(r => { if (old2new.has(r.code)) r.code = old2new.get(r.code); });
+    this.data.settings.codePrefix = prefix;
+    return { prefix, changed };
+  },
   isCode(c) { return /^\d{4}$/.test(String(c || '')); },
 
   addStudent(cls, last, first, code) {
@@ -138,13 +160,8 @@ function gradeAnswers(questions, answers) {
     if (q.type === 'mc') {
       s = a === q.answer ? +q.points : 0;
     } else {
-      const gs = fillGroups(q);
-      let pos = 0;
-      groups = gs.map(g => {
-        const part = a.substr(pos, g.length);
-        pos += g.length;
-        return part === g;
-      });
+      const gs = fillGroups(q), parts = fillParts(q, a);
+      groups = gs.map((g, k) => parts[k].replace(/_/g, '') === g);
       s = (+q.points) * groups.filter(Boolean).length / gs.length;
     }
     score += s;

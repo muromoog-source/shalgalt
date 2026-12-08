@@ -113,3 +113,7 @@
 .page.material.c3 .m-approve, .page.material.c4 .m-approve { height: 15mm; } .page.material.c3 .m-stamp, .page.material.c4 .m-stamp { width: 15mm; height: 15mm; }
 .page.material.c3 .m-sig, .page.material.c4 .m-sig { margin-top: 2.5mm; }
 .page.material.c3 .m-head, .page.material.c4 .m-head { padding: 1.4mm 2.5mm; margin-bottom: 2mm; }
+/* SG2: хувилбар будах дугуй */
+.bub.var { color: #555; font-size: 6.5pt; font-weight: 700; }
+.sh-vlet { width: 3mm; text-align: center; font-size: 5.8pt; color: #333; font-weight: 700; line-height: 2.4mm; }
+.sh-vl { display: block; line-height: 2.6mm; font-size: 6.3pt; }

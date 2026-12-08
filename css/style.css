@@ -263,3 +263,18 @@ body.scanning { overflow: hidden; }
 .ex-chk { width: 18px; height: 18px; accent-color: var(--bad); cursor: pointer; }
 .card.ex-sel { border-color: #f3b4b4; background: #fffafa; }
 .actionbar[hidden] { display: none; }
+
+/* Цэсийн бүлэг */
+.nav-sep { width: 1px; align-self: stretch; margin: 10px 4px; background: var(--line); flex: none; }
+.m-only { display: none !important; }
+@media (max-width: 760px) {
+  .nav-sep, nav.tabs .m-hide { display: none !important; }
+  .m-only { display: flex !important; }
+}
+.menu-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.menu-grid button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 12px; cursor: pointer; text-align: left; font-size: 15px; font-weight: 600; color: var(--txt); }
+.menu-grid button small { font-weight: 400; color: var(--mut); font-size: 12px; }
+.menu-grid h4 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; color: var(--mut); text-transform: uppercase; letter-spacing: .5px; }
+.prog { display: grid; grid-template-columns: 70px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; margin: 3px 0; }
+.res-filters { display: grid; grid-template-columns: 2fr 1fr 1.4fr auto; gap: 8px; }
+@media (max-width: 760px) { .res-filters { grid-template-columns: 1fr 1fr; } }

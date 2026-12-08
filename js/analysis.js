@@ -51,7 +51,7 @@ const ANA = {
         if (q.type === 'mc') {
           if (!a) it.blank++; else if (a === '*') it.multi++; else it.opts[a] = (it.opts[a] || 0) + 1;
         } else {
-          if (/^_+$/.test(a) || !a) it.blank++;
+          if (fillBlank(a)) it.blank++;
           (d.groups || []).forEach((g, gi) => { it.groupOk[gi] = (it.groupOk[gi] || 0) + (g ? 1 : 0); });
         }
       }

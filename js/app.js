@@ -4,7 +4,7 @@ const App = {
 
   init() {
     DB.load();
-    $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) this.go(b.dataset.p); });
+    $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b) return; if (b.dataset.p === '__more') return openMenu(); this.go(b.dataset.p); });
     window.addEventListener('hashchange', () => this.fromHash());
     window.addEventListener('afterprint', () => document.body.classList.remove('print-view'));
     this.fromHash();
@@ -72,6 +72,7 @@ Pages.home = v => {
     <div class="stat"><b>${d.exams.length}</b><span>шалгалт</span></div>
     <div class="stat"><b>${nRes}</b><span>уншуулсан хуудас</span></div>
   </div>
+  ${examProgress()}
   <div class="two">
     <div><h3>Ажлын дараалал</h3>
       <div class="flow">${steps.map(([p, t, dsc, done], i) => `<div class="flow-i ${done ? 'done' : ''}" data-go="${p}"><span class="n">${done ? '✓' : i + 1}</span><div><b>${t}</b><span>${dsc}</span></div></div>`).join('')}</div>
@@ -87,8 +88,103 @@ Pages.home = v => {
     </div>
   </div>`;
   $$('[data-go]', v).forEach(s => s.onclick = () => App.go(s.dataset.go));
+  $$('[data-res]', v).forEach(s => s.onclick = () => { App.state.res = Object.assign(App.state.res || {}, { exam: s.dataset.res, tab: 'miss' }); App.go('results'); });
   try { $('#siteQr').innerHTML = qrSvg(location.href.split('#')[0], 25); } catch (e) {}
 };
+
+/* Утасны «Цэс» */
+function openMenu() {
+  const items = [['Бэлтгэл', [['students', '👥 Сурагчид', 'Жагсаалт, код'], ['bank', '📚 Асуултын сан', 'Асуулт нэмэх, засах'], ['exams', '📝 Шалгалт', 'Хувилбар бүрдүүлэх']]],
+    ['Шалгалт авах', [['print', '🖨 Хэвлэх', 'Материал, хуудас'], ['scan', '📷 Уншуулах', 'Камераар дүгнэх']]],
+    ['Үр дүн', [['results', '📋 Үр дүн', 'Жагсаалт, засвар'], ['analysis', '📊 Анализ', 'Анги, сэдвээр']]],
+    ['', [['settings', '⚙ Тохиргоо', 'Синк, нөөц'], ['home', '🏠 Нүүр', '']]]];
+  const m = modal(`<div class="menu-grid">${items.map(([h, xs]) => (h ? `<h4>${h}</h4>` : '<h4>&nbsp;</h4>') + xs.map(([p, t, d]) => `<button data-go="${p}">${t}<small>${d}</small></button>`).join('')).join('')}</div>`);
+  m.el.onclick = ev => { const b = ev.target.closest('[data-go]'); if (b) { m.close(); App.go(b.dataset.go); } };
+}
+
+/* Шалгалт бүрийн явц: тухайн ангийн түвшний анги бүрээр уншуулсан хуудас / сурагчийн тоо */
+function examProgress() {
+  const exams = DB.data.exams.filter(e => DB.data.results.some(r => r.examId === e.id));
+  if (!exams.length) return '';
+  return `<h3>Шалгалтын явц</h3><div class="grid-stats" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:16px">${exams.map(e => {
+    const res = DB.data.results.filter(r => r.examId === e.id);
+    const done = new Set(res.map(r => r.code));
+    const classes = DB.classes().filter(c => !e.grade || parseInt(c, 10) === +e.grade);
+    return `<div class="stat" style="cursor:pointer" data-res="${esc(e.id)}"><div class="small" style="font-weight:600;margin-bottom:6px">${esc(e.name)}</div>
+      ${classes.map(c => { const st = DB.data.students.filter(s => s.cls === c); const n = st.filter(s => done.has(s.code)).length; const p = st.length ? n / st.length * 100 : 0;
+        return `<div class="prog"><span>${esc(c)}</span><div class="bar ${p >= 100 ? 'g' : p > 0 ? '' : 'r'}"><i style="width:${p}%"></i></div><span class="num">${n}/${st.length}</span></div>`; }).join('') || `<span class="mut small">${res.length} үр дүн</span>`}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+/* ============================================================ ҮР ДҮН */
+Pages.results = v => {
+  const st = App.state.res = Object.assign({ exam: '', cls: '', q: '', tab: 'done', sel: new Set() }, App.state.res || {});
+  const e = DB.exam(st.exam);
+  const clsOf = r => { const s = DB.studentByCode(r.code); return s ? s.cls : (r.cls || 'Тодорхойгүй'); };
+  let rs = DB.data.results.filter(r => (!st.exam || r.examId === st.exam) && (!st.cls || clsOf(r) === st.cls));
+  if (st.q) { const q = st.q.toLowerCase(); rs = rs.filter(r => { const s = DB.studentByCode(r.code); return (r.code + ' ' + (s ? s.last + ' ' + s.first : '')).toLowerCase().includes(q); }); }
+  rs.sort((a, b) => (b.scannedAt || 0) - (a.scannedAt || 0));
+  // уншуулаагүй сурагчид (шалгалт сонгосон үед)
+  const classes = DB.classes().filter(c => !e || !e.grade || parseInt(c, 10) === +e.grade);
+  const done = new Set(DB.data.results.filter(r => r.examId === st.exam).map(r => r.code));
+  const missing = e ? DB.data.students.filter(s => classes.includes(s.cls) && (!st.cls || s.cls === st.cls) && !done.has(s.code)).sort((a, b) => byClass(a.cls, b.cls) || byName(a, b)) : [];
+  v.innerHTML = pageHead('Үр дүн', 'Уншуулсан бүх хуудас. Шүүж хайх, засах, устгах, мөн уншуулаагүй сурагчдыг харах.',
+    `<button class="btn pri" onclick="App.go('scan')">📷 Уншуулах</button><button class="btn" id="rxMan">⌨ Гараар оруулах</button><button class="btn" id="rxXls">📤 Excel</button>`) + `
+  <div class="card"><div class="res-filters">
+    <select id="rxE"><option value="">Бүх шалгалт (${DB.data.results.length})</option>${DB.data.exams.map(x => `<option value="${esc(x.id)}" ${x.id === st.exam ? 'selected' : ''}>${esc(x.name)} (${DB.data.results.filter(r => r.examId === x.id).length})</option>`).join('')}</select>
+    <select id="rxC"><option value="">Бүх анги</option>${classes.map(c => `<option ${c === st.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    <input type="search" id="rxQ" placeholder="Код эсвэл нэрээр хайх" value="${esc(st.q)}">
+    <div class="seg" id="rxT"><button data-t="done" class="${st.tab === 'done' ? 'on' : ''}">Уншуулсан (${rs.length})</button><button data-t="miss" class="${st.tab === 'miss' ? 'on' : ''}" ${e ? '' : 'disabled title="Шалгалт сонгоно уу"'}>Дутуу${e ? ' (' + missing.length + ')' : ''}</button></div>
+  </div></div>
+  <div id="rxBody"></div>
+  <div class="actionbar" id="rxBar" hidden><b id="rxCnt"></b><button class="btn bad" id="rxDel">🗑 Сонгосныг устгах</button><button class="btn" id="rxNone">Болих</button></div>`;
+  const body = $('#rxBody');
+  if (st.tab === 'miss' && e) {
+    body.innerHTML = missing.length ? `<div class="note info" style="margin-bottom:10px">Эдгээр сурагчийн «${esc(e.name)}» шалгалтын хуудас уншуулагдаагүй байна.</div>
+      <div class="tbl-wrap"><table class="t"><tr><th>Анги</th><th>Код</th><th>Овог нэр</th><th></th></tr>${missing.map(s => `<tr><td>${esc(s.cls)}</td><td class="code">${esc(s.code)}</td><td>${esc(s.last)} ${esc(s.first)}</td>
+      <td class="num"><button class="btn sm" data-man="${esc(s.code)}">⌨ Гараар оруулах</button></td></tr>`).join('')}</table></div>` : '<div class="card empty">✓ Бүх сурагчийн хуудас уншуулагдсан</div>';
+  } else {
+    body.innerHTML = rs.length ? `<div class="tbl-wrap"><table class="t"><tr><th class="c"><input type="checkbox" id="rxAll"></th><th>Огноо</th>${st.exam ? '' : '<th>Шалгалт</th>'}<th>Анги</th><th>Код</th><th>Овог нэр</th><th class="c">Хув.</th><th class="num">Оноо</th><th class="num">%</th><th></th></tr>
+      ${rs.map(r => { const s = DB.studentByCode(r.code), x = DB.exam(r.examId); const g = x && r.variant ? gradeAnswers(DB.variantQuestions(x, r.variant - 1), r.answers) : { score: 0, max: 0 }; const k = r.examId + '|' + r.code;
+        return `<tr><td class="c"><input type="checkbox" data-k="${esc(k)}" ${st.sel.has(k) ? 'checked' : ''}></td><td class="small">${fmtDate(r.scannedAt || 0)}${r.source === 'manual' ? ' <span class="badge">гараар</span>' : ''}</td>${st.exam ? '' : `<td class="small">${esc(x ? x.name : r.examId)}</td>`}
+        <td>${esc(clsOf(r))}</td><td class="code">${esc(r.code)}</td><td>${s ? esc(s.last + ' ' + s.first) : '<span style="color:var(--warn)">бүртгэлгүй код</span>'}</td><td class="c">${r.variant}</td>
+        <td class="num"><b>${fmtNum(g.score)}</b>/${fmtNum(g.max)}</td><td class="num">${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</td>
+        <td class="num"><button class="btn sm" data-edit="${esc(k)}">Засах</button></td></tr>`; }).join('')}</table></div>` : '<div class="card empty">Үр дүн олдсонгүй</div>';
+  }
+  const bar = () => { $('#rxBar').hidden = !st.sel.size; $('#rxCnt').textContent = st.sel.size + ' үр дүн сонгосон'; };
+  bar();
+  $('#rxE').onchange = ev => { st.exam = ev.target.value; st.cls = ''; st.sel.clear(); if (!st.exam) st.tab = 'done'; App.refresh(); };
+  $('#rxC').onchange = ev => { st.cls = ev.target.value; App.refresh(); };
+  let tm; $('#rxQ').oninput = ev => { clearTimeout(tm); tm = setTimeout(() => { st.q = ev.target.value; App.refresh(); setTimeout(() => { const i = $('#rxQ'); if (i) { i.focus(); i.setSelectionRange(99, 99); } }); }, 350); };
+  $('#rxT').onclick = ev => { const b = ev.target.closest('button[data-t]'); if (!b || b.disabled) return; st.tab = b.dataset.t; App.refresh(); };
+  $('#rxMan').onclick = () => manualEntry();
+  $('#rxXls').onclick = () => {
+    if (!rs.length) return toast('Үр дүн алга', 'warn');
+    XLS.writeSheets([['Үр дүн', rs.map(r => { const s = DB.studentByCode(r.code), x = DB.exam(r.examId); const g = x && r.variant ? gradeAnswers(DB.variantQuestions(x, r.variant - 1), r.answers) : { score: 0, max: 0 };
+      return { 'Огноо': fmtDate(r.scannedAt || 0), 'Шалгалт': x ? x.name : r.examId, 'Анги': clsOf(r), 'Код': r.code, 'Овог нэр': s ? s.last + ' ' + s.first : '', 'Хувилбар': r.variant, 'Оноо': g.score, 'Боломжит': g.max, '%': round1(g.max ? g.score / g.max * 100 : 0) }; })]], 'ur_dun.xlsx');
+  };
+  body.onclick = ev => {
+    const t = ev.target;
+    if (t.id === 'rxAll') { rs.forEach(r => t.checked ? st.sel.add(r.examId + '|' + r.code) : st.sel.delete(r.examId + '|' + r.code)); $$('input[data-k]', body).forEach(x => x.checked = t.checked); bar(); return; }
+    if (t.dataset.k) { t.checked ? st.sel.add(t.dataset.k) : st.sel.delete(t.dataset.k); bar(); return; }
+    if (t.dataset.edit) { const r = DB.data.results.find(x => x.examId + '|' + x.code === t.dataset.edit); if (r) editResult(r); }
+    if (t.dataset.man) manualEntry(st.exam, t.dataset.man);
+  };
+  $('#rxNone').onclick = () => { st.sel.clear(); App.refresh(); };
+  $('#rxDel').onclick = () => {
+    if (!confirmBox(`${st.sel.size} үр дүнг устгах уу? Буцаах боломжгүй.`)) return;
+    DB.data.results = DB.data.results.filter(r => !st.sel.has(r.examId + '|' + r.code)); st.sel.clear(); DB.save(); App.refresh();
+  };
+};
+
+/* Хадгалсан үр дүнг цонхонд засах */
+function editResult(r) {
+  const e = DB.exam(r.examId); if (!e) return toast('Шалгалт олдсонгүй', 'err');
+  const m = modal('<div id="resBox"></div>', { wide: true, onClose: () => App.refresh() });
+  showScanResult({ ok: true, manual: true, exam: e, variant: r.variant, qr: { examId: e.id, variant: r.variant, code: r.code }, code: r.code,
+    questions: r.variant ? DB.variantQuestions(e, r.variant - 1) : null, answers: [...r.answers] }, () => m.close());
+}
 
 /* ============================================================ СУРАГЧИД */
 Pages.students = v => {
@@ -100,6 +196,7 @@ Pages.students = v => {
   ${pageHead('Сурагчид', `${DB.data.students.length} сурагч · ${classes.length} анги`, `
       <label class="btn pri">📥 Excel оруулах<input type="file" id="stFile" accept=".xls,.xlsx,.csv" hidden></label>
       <button class="btn" id="stAdd">+ Нэмэх</button>
+      <button class="btn" id="stSeq" title="Анги бүрт дараалалтай код">🔢 Код дараалуулах</button>
       <button class="btn" id="stExport">📤 Excel гаргах</button>
       <a class="btn" href="templates/suragchid_zagvar.xlsx" download>Загвар</a>`)}
   <div class="card">
@@ -107,6 +204,7 @@ Pages.students = v => {
     <p class="mut" style="margin:0;flex:1;min-width:260px">Excel: хуудас бүрийн нэр = ангийн нэр (жишээ: <b>10А</b>), баганууд <b>Овог, Нэр</b> (заавал биш: <b>Код</b>, <b>Анги</b>).
     Код байхгүй (эсвэл 4 оронтой тоо биш) бол давтагдашгүй <b>4 оронтой тоон</b> код (1000–9999) автоматаар олгоно. Хариултын хуудсанд зөвхөн код гарч, нэр нууц хадгалагдана. Хоосон хуудсан дээр сурагч кодоо 4 нүдэнд гараар бичнэ.</p></div>
   </div>
+  ${(() => { const pre = DB.data.settings.codePrefix || {}; const cs = DB.classes().filter(c => pre[c]); return cs.length ? `<details class="card" style="padding:10px 14px"><summary class="small"><b>Кодын эхний 2 орон = анги</b> (дэлгэрэнгүй)</summary><div class="chips">${cs.map(c => `<span class="chip"><b>${esc(pre[c])}</b>xx → ${esc(c)}</span>`).join('')}</div></details>` : ''; })()}
   ${(() => { const bad = DB.data.students.filter(s => !DB.isCode(s.code)).length; return bad ? `<div class="note" style="margin-bottom:12px">${bad} сурагч хуучин (4 оронтой тоо биш) кодтой байна. <button class="btn sm pri" id="stConv">Бүгдийг 4 оронтой тоон код болгох</button></div>` : ''; })()}
   ${cur ? `<div class="row" style="margin-bottom:10px">
     <b>${esc(cur)}</b><span class="mut">${list.length} сурагч</span><div class="grow"></div>
@@ -127,6 +225,11 @@ Pages.students = v => {
   };
   $('#stExport').onclick = () => XLS.exportStudents(DB.data.students.filter(s => !cur || s.cls === cur));
   $('#stAdd').onclick = () => editStudent(null, cur);
+  $('#stSeq').onclick = () => {
+    if (!DB.data.students.length) return;
+    if (!confirmBox('Бүх сурагчид анги бүрээр дараалалтай код олгох уу?\n(1А = 10xx, 1Б = 11xx … Үр дүнгүүд шинэ кодод шилжинэ. Өмнө хэвлэсэн кодтой хуудас/жагсаалт хүчингүй болно.)')) return;
+    try { const r = DB.assignSequentialCodes(); DB.save(); toast(r.changed + ' сурагчийн код шинэчлэгдлээ'); App.refresh(); } catch (e) { toast(esc(e.message), 'err'); }
+  };
   if ($('#stConv')) $('#stConv').onclick = () => {
     if (!confirmBox('Хуучин кодуудыг 4 оронтой тоон кодоор солих уу? Хуучин кодоор хэвлэсэн хуудас тохирохгүй болно. Үр дүнгүүд шинэ кодод шилжинэ.')) return;
     DB.data.students.filter(s => !DB.isCode(s.code)).forEach(s => {
@@ -162,31 +265,39 @@ function importStudentsFlow(rows) {
   if (!rows.length) return toast('Файлд сурагч олдсонгүй', 'warn');
   const byCls = {};
   rows.forEach(r => (byCls[r.cls] = byCls[r.cls] || []).push(r));
+  const clsList = Object.keys(byCls).sort(byClass);
+  const old = DB.data.students.length;
   const m = modal(`<h2>Сурагч импортлох</h2>
-    <table class="t"><tr><th>Анги</th><th class="num">Сурагч</th><th class="num">Одоо байгаа</th></tr>
-    ${Object.entries(byCls).map(([c, a]) => `<tr><td>${esc(c)}</td><td class="num">${a.length}</td><td class="num">${DB.data.students.filter(s => s.cls === c).length}</td></tr>`).join('')}</table>
-    <p><label class="chk"><input type="checkbox" id="imRep"> Эдгээр ангийн хуучин жагсаалтыг бүрэн солих</label><br>
-    <span class="mut">Тэмдэглээгүй бол нэр давхцсан сурагчийн кодыг хэвээр үлдээж, шинэ сурагчийг нэмнэ.</span></p>
+    <p><b>${rows.length}</b> сурагч, <b>${clsList.length}</b> анги: <span class="mut small">${clsList.map(c => `${esc(c)} (${byCls[c].length})`).join(', ')}</span></p>
+    <div class="f" style="margin:12px 0"><span>Хуучин сурагчдыг яах вэ? (одоо ${old})</span>
+      <label class="chk"><input type="radio" name="imMode" value="all" ${old ? 'checked' : ''}> <b>Бүх хуучин сурагчийг хасаж, энэ файлаар солих</b></label>
+      <label class="chk"><input type="radio" name="imMode" value="cls"> Зөвхөн файлд байгаа ангиудыг солих</label>
+      <label class="chk"><input type="radio" name="imMode" value="add" ${old ? '' : 'checked'}> Нэмэх (давхцсан нэрийг хэвээр үлдээнэ)</label></div>
+    <label class="chk"><input type="checkbox" id="imSeq" checked> Кодыг <b>анги бүрт дараалалтай</b> олгох (эхний 2 орон = анги, сүүлийн 2 = жагсаалтын дугаар)</label>
+    <p class="mut small">Ижил анги, овог, нэртэй сурагчийн өмнөх шалгалтын үр дүн шинэ кодод нь шилжинэ.</p>
     <div class="row end"><button class="btn pri" id="imGo">Импортлох</button></div>`);
   $('#imGo', m.el).onclick = () => {
-    const rep = $('#imRep', m.el).checked;
+    const mode = $('input[name=imMode]:checked', m.el).value, seq = $('#imSeq', m.el).checked;
+    const key = s => s.cls + '|' + s.last + '|' + s.first;
+    const prev = new Map(DB.data.students.map(s => [key(s), s.code]));
+    if (mode === 'all') DB.data.students = [];
+    if (mode === 'cls') DB.data.students = DB.data.students.filter(s => !byCls[s.cls]);
     let add = 0, keep = 0;
-    for (const [c, arr] of Object.entries(byCls)) {
-      if (rep) DB.data.students = DB.data.students.filter(s => s.cls !== c);
-      for (const r of arr) {
-        const ex = DB.data.students.find(s => s.cls === c && s.last === r.last && s.first === r.first);
-        if (ex) {
-          keep++;
-          const want = DB.isCode(r.code) && !DB.studentByCode(r.code) ? r.code : (!DB.isCode(ex.code) ? DB.newCode() : null);
-          if (want) { DB.data.results.filter(x => x.code === ex.code).forEach(x => x.code = want); ex.code = want; }
-          continue;
-        }
-        DB.addStudent(c, r.last, r.first, r.code); add++;
-      }
+    for (const c of clsList) for (const r of byCls[c]) {
+      const ex = DB.data.students.find(s => s.cls === c && s.last === r.last && s.first === r.first);
+      if (ex) { keep++; continue; }
+      const st = DB.addStudent(c, r.last, r.first, seq ? '' : r.code);
+      // өмнөх кодыг хадгалж, үр дүнг дараа нь шилжүүлэхийн тулд
+      const pc = prev.get(key(st));
+      if (pc && !seq && !DB.isCode(r.code)) { if (!DB.data.students.some(x => x !== st && x.code === pc)) st.code = pc; }
+      else if (pc && pc !== st.code) DB.data.results.filter(x => x.code === pc).forEach(x => x.code = st.code);
+      add++;
     }
+    let info = '';
+    if (seq) { const res = DB.assignSequentialCodes(); info = ' · кодыг дараалалтай олгов'; }
     DB.save(); m.close();
-    toast(`${add} сурагч нэмэгдлээ${keep ? `, ${keep} хэвээр` : ''}`);
-    App.state.cls = Object.keys(byCls)[0]; App.refresh();
+    toast(`${add} сурагч орлоо${keep ? `, ${keep} хэвээр` : ''}${info}`, 'ok', 5000);
+    App.state.cls = ''; App.refresh();
   };
 }
 
@@ -491,7 +602,7 @@ function examEditor(v, id) {
   const st = App.state.ed = App.state.ed && App.state.ed.id === id ? App.state.ed : { id, vi: 0 };
   const vi = Math.min(st.vi, e.variants.length - 1);
   const qs = DB.variantQuestions(e, vi);
-  const L = sheetLayout(qs, e);
+  const L = examStructure(e) ? sheetLayout(null, e, null, true) : sheetLayout(qs, e);
   const nr = DB.data.results.filter(r => r.examId === e.id).length;
   v.innerHTML = `<div class="row"><button class="btn sm" onclick="App.go('exams')">← Буцах</button><h1 style="margin:0">Шалгалт засах</h1></div>
   <div class="card" style="margin-top:12px"><div class="row">
@@ -656,7 +767,9 @@ Pages.print = v => {
     const varChecks = ex ? `<div class="f"><span>Хувилбар</span><div class="row tight">${ex.variants.map((_, i) => `<label class="pill"><input type="checkbox" data-vi="${i}" ${st.vars[i] ? 'checked' : ''}> ${i + 1}</label>`).join('')}</div></div>` : '';
     const clsSel = `<label class="f">Анги<select id="prC">${App.classOptions(st.cls, '— анги сонгох —')}</select></label>`;
     let h = '';
-    if (st.mode === 'blank') h = varChecks + `<label class="f">Хувилбар бүрээс хэдэн хуудас<input type="number" id="prCp" min="1" value="${st.copies}" style="width:90px"></label>`;
+    if (st.mode === 'blank') h = (ex && examStructure(ex) ? `<div class="note info">Бүх хувилбарт <b>нэг ижил</b> хуудас. Сурагч хувилбарынхаа дугаарыг (А=1, Б=2, В=3, Г=4) хуудсан дээр будна.</div>
+      <label class="f">Хэдэн хуудас<input type="number" id="prCp" min="1" value="${st.copies}" style="width:90px"></label>`
+      : varChecks + `<label class="f">Хувилбар бүрээс хэдэн хуудас<input type="number" id="prCp" min="1" value="${st.copies}" style="width:90px"></label>`);
     if (st.mode === 'variant') h = varChecks + `<label class="pill big"><input type="checkbox" id="prWs" ${st.withSheet ? 'checked' : ''}> Материалын ард хариултын хуудас</label>
       <label class="f">Хувилбар бүрийг (хариултын хуудастай нь) хамгийн ихдээ хэдэн нүүрт багтаах<input type="number" id="prMax" min="1" max="20" value="${st.maxPages || ''}" placeholder="жишээ: 4" style="width:110px"></label>`;
     if (st.mode === 'class' || st.mode === 'sheets') h = clsSel + `<label class="f">Хувилбар хуваарилах<select id="prA"><option value="cycle">Ээлжлэн (1, 2, 3, 4, 1, …)</option>
@@ -697,7 +810,8 @@ async function buildPrint(st) {
   let pages = 0;
   if (st.mode === 'blank') {
     if (!vlist.length) { toast('Хувилбар сонгоно уу', 'warn'); return false; }
-    for (const vi of vlist) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
+    if (examStructure(e)) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, null, null)); pages++; }
+    else for (const vi of vlist) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
   } else if (st.mode === 'variant') {
     for (const vi of vlist) {
       if (st.maxPages) {
@@ -706,7 +820,7 @@ async function buildPrint(st) {
         pages += f.pages;
         if (f.pages > lim) toast(`Хувилбар ${vi + 1}: ${st.maxPages} нүүрт багтсангүй (${f.pages} нүүр)`, 'warn', 6000);
       } else pages += appendMaterial(root, e, vi, null, st.withSheet);
-      if (st.withSheet) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
+      if (st.withSheet) { root.insertAdjacentHTML('beforeend', renderSheet(e, examStructure(e) ? null : vi, null)); pages++; }
     }
   } else if (st.mode === 'class' || st.mode === 'sheets') {
     studs.forEach((s, i) => {
@@ -797,8 +911,9 @@ const Scanner = {
     if (this.busy || this.paused || !vd || !vd.videoWidth) return;
     this.busy = true;
     try {
-      const r = OMR.process(vd);
+      const r = OMR.process(vd, { qr: this.forceQr });
       const s = $('#camSt');
+      this.noQr = r.needQr ? (this.noQr || 0) + 1 : 0;
       if (r.ok) {
         const key = r.qr.examId + r.qr.variant + r.code + r.answers.join('');
         if (this.last === key) {   // 2 дараалсан кадр ижил бол баталгаажуулна
@@ -808,7 +923,10 @@ const Scanner = {
           s.textContent = '✓ Уншлаа'; s.className = 'sf-st good';
           showScanResult(r);
         } else { this.last = key; s.textContent = 'Барьж байна... хөдөлгөөнгүй барина уу'; s.className = 'sf-st good'; }
-      } else { this.last = null; s.textContent = r.error; s.className = 'sf-st'; }
+      } else {
+        this.last = null;
+        s.textContent = this.noQr >= 5 ? 'QR уншигдахгүй байна — дээрх 📋 товчоор шалгалтаа сонгоно уу' : r.error; s.className = 'sf-st';
+      }
     } catch (e) { console.error(e); }
     this.busy = false;
   }
@@ -833,7 +951,7 @@ Pages.scan = v => {
   </div>
   <h2>Сүүлд уншуулсан</h2><div id="recent"></div>
   <div id="scanFull" class="scan-full" hidden>
-    <div class="sf-top"><button class="sf-x" id="sfClose" title="Хаах">✕</button><span class="sf-st" id="camSt">Хуудсыг хүрээнд багтаана уу</span><span class="sf-cnt" id="sfCnt"></span></div>
+    <div class="sf-top"><button class="sf-x" id="sfClose" title="Хаах">✕</button><span class="sf-st" id="camSt">Хуудсыг хүрээнд багтаана уу</span><button class="sf-x" id="sfExam" title="QR уншигдахгүй үед шалгалтаа сонгох">📋</button><span class="sf-cnt" id="sfCnt"></span></div>
     <div class="sf-view"><video id="vid" playsinline muted></video><canvas id="sfFrozen" hidden></canvas><div class="guide" id="sfGuide"></div></div>
     <div class="sf-panel" id="sfPanel" hidden></div>
   </div>`;
@@ -845,6 +963,7 @@ Pages.scan = v => {
     if (!(await Scanner.start())) closeFull();
   };
   $('#sfClose').onclick = closeFull;
+  $('#sfExam').onclick = () => pickExamForQr(q => { Scanner.forceQr = q; $('#sfExam').textContent = q ? '📋✓' : '📋'; });
   $('#imgIn').onchange = async ev => {
     const files = [...ev.target.files]; ev.target.value = '';
     const queue = [];
@@ -876,9 +995,9 @@ function drawRecent() {
   };
 }
 
-function manualEntry() {
+function manualEntry(examId, code) {
   const m = modal(`<h2>Гараар оруулах</h2>
-    <div class="row"><label class="f grow">Шалгалт<select id="meE">${App.examOptions(App.state.scanExam)}</select></label>
+    <div class="row"><label class="f grow">Шалгалт<select id="meE">${App.examOptions(examId || App.state.scanExam)}</select></label>
     <label class="f">Хувилбар<select id="meV"></select></label></div>
     <div class="row end" style="margin-top:12px"><button class="btn pri" id="meGo">Үргэлжлүүлэх</button></div>`);
   const fillV = () => { const e = DB.exam($('#meE', m.el).value); $('#meV', m.el).innerHTML = e ? e.variants.map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('') : ''; };
@@ -887,7 +1006,9 @@ function manualEntry() {
     const e = DB.exam($('#meE', m.el).value); if (!e) return;
     const vn = +$('#meV', m.el).value; m.close();
     const qs = DB.variantQuestions(e, vn - 1);
-    showScanResult({ ok: true, manual: true, exam: e, variant: vn, qr: { examId: e.id, variant: vn, code: '' }, questions: qs, answers: qs.map(q => q.type === 'mc' ? '' : '_'.repeat(fillLetterCount(q))) });
+    const r = { ok: true, manual: true, exam: e, variant: vn, qr: { examId: e.id, variant: vn, code: code || '' }, questions: qs, answers: qs.map(q => q.type === 'mc' ? '' : fillGroups(q).map(g => '_'.repeat(g.length)).join(',')) };
+    if ($('#resBox')) showScanResult(r);
+    else { const mm = modal('<div id="resBox"></div>', { wide: true, onClose: () => App.refresh() }); showScanResult(r, () => mm.close()); }
   };
 }
 
@@ -902,14 +1023,24 @@ function showScanResult(r, onDone) {
   const box = $('#resBox');
   const done = () => { if (onDone) onDone(); else if (Scanner.stream) { Scanner.paused = false; const s = $('#camSt'); if (s) { s.textContent = 'Дараагийн хуудсыг харуулна уу'; s.className = 'st'; } } };
   if (!r.ok) {
-    box.innerHTML = `<div class="card"><b style="color:var(--bad)">Уншиж чадсангүй${r.fname ? ' — ' + esc(r.fname) : ''}</b><p>${esc(r.error)}</p><canvas class="ov" id="ovc"></canvas>
-      <div class="row end" style="margin-top:8px"><button class="btn" id="rsSkip">Дараагийнх</button></div></div>`;
+    box.innerHTML = `<div class="card"><b style="color:var(--bad)">Уншиж чадсангүй${r.fname ? ' — ' + esc(r.fname) : ''}</b><p>${esc(r.error)}</p>
+      ${r.needQr ? `<div class="note info" style="margin-bottom:10px">Хуудасны булангууд олдсон. Шалгалтаа сонговол QR-гүйгээр уншина:
+        <div class="row" style="margin-top:8px"><select id="rqE" class="grow">${App.examOptions(App.state.scanExam)}</select><button class="btn pri" id="rqGo">Энэ шалгалтаар унших</button></div></div>` : ''}
+      <canvas class="ov" id="ovc"></canvas>
+      <div class="row end" style="margin-top:8px"><button class="btn" id="rsMan">⌨ Гараар оруулах</button><button class="btn" id="rsSkip">Дараагийнх</button></div></div>`;
     if (r.G) OMR.drawOverlay(r, $('#ovc'));
     $('#rsSkip').onclick = done;
+    $('#rsMan').onclick = () => manualEntry();
+    if (r.needQr) $('#rqGo').onclick = () => {
+      const q = qrFor($('#rqE').value); App.state.scanExam = q.examId;
+      const r2 = OMR.readWith(r.ctx, q, true); r2.fname = r.fname; showScanResult(r2, onDone);
+    };
     if (!onDone && Scanner.stream) { /* камерын горимд алдааг харуулахгүй */ }
     return;
   }
-  const e = r.exam, qs = r.questions;
+  if (!r.variant) return chooseVariant(r, box, () => showScanResult(r, onDone), done);
+  const e = r.exam;
+  let qs = r.questions;
   let code = r.code != null ? r.code : r.qr.code;
   let codeLow = !!r.codeLow;
   const studs = DB.data.students.slice().sort((a, b) => byClass(a.cls, b.cls) || byName(a, b));
@@ -921,7 +1052,9 @@ function showScanResult(r, onDone) {
     const g = gradeAnswers(qs, ans);
     const exist = code && DB.data.results.find(x => x.examId === e.id && x.code === code);
     box.innerHTML = `<div class="card">
-      <div class="row"><div class="grow"><b>${esc(e.name)}</b><br><span class="mut">Хувилбар ${r.variant}${r.fname ? ' · ' + esc(r.fname) : ''}</span></div>
+      <div class="row"><div class="grow"><b>${esc(e.name)}</b>${r.manualQr ? ' <span class="badge mid">QR-гүй уншсан</span>' : ''}<br><span class="mut">${r.fname ? esc(r.fname) : ''}</span>
+        <div class="row tight" style="margin-top:6px"><span class="mut small">Хувилбар:</span>${e.variants.map((_, k) => `<button class="btn sm ${r.variant === k + 1 ? 'pri' : ''}" data-var="${k + 1}">${k + 1}${VAR_LET[k] ? ' (' + VAR_LET[k] + ')' : ''}</button>`).join('')}
+        ${r.ctx ? `<select id="rsEx" class="small" style="padding:4px 6px" title="Өөр шалгалтын хуудас бол"><option value="">Өөр шалгалтаар унших…</option>${DB.data.exams.filter(x => x.id !== e.id).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>` : ''}</div></div>
       <div class="score-big">${fmtNum(g.score)}<span class="mut" style="font-size:16px">/${fmtNum(g.max)} · ${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</span></div></div>
       <div class="row" style="margin:8px 0">
         ${r.qr.code ? `<span>Код: <b class="code">${esc(code)}</b></span> <b>${st ? esc(st.last + ' ' + st.first + ' · ' + st.cls) : '<span style="color:var(--warn)">Бүртгэлгүй код</span>'}</b>`
@@ -937,7 +1070,7 @@ function showScanResult(r, onDone) {
         const d = g.details[i], a = ans[i] || '';
         const cls = d.ok ? 'ok' : (d.s > 0 ? 'part' : 'no');
         let shown = a || '–';
-        if (q.type === 'fill') { let pos = 0; shown = fillGroups(q).map(g => { const s = a.substr(pos, g.length); pos += g.length; return s; }).join(',').replace(/_/g, '·'); }
+        if (q.type === 'fill') shown = fillShow(q, a);
         const low = lowQ.has(i);
         return `<div class="ans ${cls} ${/[*_]/.test(a) || !a || low ? 'warn' : ''}" data-i="${i}" ${low ? 'style="outline:2px solid #f59e0b"' : ''}><small>${i + 1}.${low ? ' ⚠ шалга' : ''}</small><b>${esc(shown)}</b><small>${d.ok ? '✓' : 'зөв: ' + esc(q.answer)}</small></div>`;
       }).join('')}</div>
@@ -947,6 +1080,8 @@ function showScanResult(r, onDone) {
     </div>`;
     if (r.G) OMR.drawOverlay(r, $('#ovc'));
     if ($('#rsSt')) $('#rsSt').onchange = ev => { code = ev.target.value; codeLow = false; render(); };
+    $$('[data-var]', box).forEach(b => b.onclick = () => { r.variant = +b.dataset.var; qs = r.questions = DB.variantQuestions(e, r.variant - 1); render(); });
+    if ($('#rsEx')) $('#rsEx').onchange = ev => { if (!ev.target.value) return; const r2 = OMR.readWith(r.ctx, qrFor(ev.target.value, code), true); r2.fname = r.fname; showScanResult(r2, onDone); };
     (r.codeBoxes || []).forEach((b, i) => { const cv = $(`canvas[data-cb="${i}"]`, box); if (cv) drawCrop(cv, b); });
     $('#rsSkip').onclick = () => { box.innerHTML = '<div class="card empty">Алгаслаа</div>'; done(); };
     $('#rsSave').onclick = () => {
@@ -966,26 +1101,62 @@ function showScanResult(r, onDone) {
       const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${LETTERS[k]}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div>`);
       m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; m.close(); render(); } };
     } else {
-      const n = fillLetterCount(q);
       const bs = (r.boxes || []).filter(b => b.q === i);
-      const crops = bs.length ? `<div class="row" style="gap:8px;margin-bottom:10px">${bs.map(b => `<div style="text-align:center"><canvas data-l="${b.letter}" width="40" height="40" style="width:64px;height:64px;border:2px solid ${b.blank ? '#ccc' : b.p < OMR.DIGIT_CONF ? '#f59e0b' : '#16a34a'};border-radius:6px;image-rendering:pixelated"></canvas><div class="small"><i>${FILL_LETTERS[b.letter]}</i> → <b>${b.blank ? '·' : b.d}</b> ${b.blank ? '' : Math.round(b.p * 100) + '%'}</div></div>`).join('')}</div>` : '';
-      const m = modal(`<h3>${i + 1}-р даалгавар (${n} цифр: ${FILL_LETTERS.slice(0, n)})</h3>${crops}<input type="text" inputmode="numeric" id="fa" value="${esc((ans[i] || '').replace(/[_*]/g, ''))}" maxlength="${n}" style="font-size:22px;letter-spacing:4px;width:100%">
-        <div class="row end" style="margin-top:10px"><button class="btn pri" id="faOk">OK</button></div>`);
-      bs.forEach(b => drawCrop($(`canvas[data-l="${b.letter}"]`, m.el), b));
-      const inp = $('#fa', m.el); inp.focus();
-      const clearLow = () => bs.forEach(b => lowSet.delete(i + ':' + b.letter));
-      const ok = () => { ans[i] = (inp.value.replace(/\D/g, '') + '_'.repeat(n)).slice(0, n); clearLow(); lowQ.delete(i); m.close(); render(); };
-      $('#faOk', m.el).onclick = ok; inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); };
+      fillEditModal(q, i, ans[i], bs, v => { ans[i] = v; bs.forEach(b => lowSet.delete(i + ':' + b.letter)); lowQ.delete(i); render(); });
     }
   };
   render();
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/* QR-гүй уншихад хэрэглэх шалгалтын мэдээлэл */
+function qrFor(examId, code) {
+  const e = DB.exam(examId);
+  return { examId, variant: 0, code: code || '', mode: isWriteMode(e) ? 'w' : 'b', common: !!examStructure(e) };
+}
+function pickExamForQr(cb) {
+  const m = modal(`<h3>QR уншигдахгүй хуудсыг аль шалгалтаар уншуулах вэ?</h3>
+    <p class="mut small">Сонгосон шалгалт зөвхөн QR уншигдахгүй үед хэрэглэгдэнэ. QR уншигдвал QR-ийнхоо дагуу.</p>
+    <select id="pqE" class="w100">${App.examOptions(Scanner.forceQr && Scanner.forceQr.examId)}</select>
+    <div class="row end" style="margin-top:12px"><button class="btn" id="pqOff">Цуцлах</button><button class="btn pri" id="pqOk">Сонгох</button></div>`);
+  $('#pqOk', m.el).onclick = () => { cb(qrFor($('#pqE', m.el).value)); m.close(); };
+  $('#pqOff', m.el).onclick = () => { cb(null); m.close(); };
+}
+
+/* Хувилбар будаагүй / давхар будсан үед багшаар сонгуулах */
+function chooseVariant(r, box, cont, skip) {
+  const n = r.exam.variants.length;
+  box.innerHTML = `<div class="card" style="margin:0"><b style="color:var(--warn)">⚠ Хувилбар ${r.varIssue === 'multi' ? 'давхар будсан' : 'будаагүй'} байна</b>
+    <p class="mut small" style="margin:6px 0 10px">${esc(r.exam.name)} · ${r.code ? 'код ' + esc(r.code) : ''}. Сурагчийн материалын хувилбарыг сонгоно уу:</p>
+    <div class="pick-opts">${Array.from({ length: n }, (_, k) => `<button data-v="${k + 1}" style="width:auto;border-radius:12px;padding:0 16px">${k + 1} (${VAR_LET[k] || ''})</button>`).join('')}</div>
+    <div class="row end" style="margin-top:10px"><button class="btn" id="cvSkip">Алгасах</button></div></div>`;
+  box.querySelector('.pick-opts').onclick = ev => {
+    const v = +ev.target.dataset.v; if (!v) return;
+    r.variant = v; r.questions = DB.variantQuestions(r.exam, v - 1); cont();
+  };
+  $('#cvSkip', box).onclick = () => { box.innerHTML = ''; skip && skip(); };
+}
+
+/* Нөхөх даалгаврын хариултыг хэсэг тус бүрээр засах */
+function fillEditModal(q, i, cur, bs, onOk) {
+  const gs = fillGroups(q), parts = fillParts(q, cur);
+  const crops = bs.length ? `<div class="row" style="gap:6px;margin-bottom:10px">${bs.map(b => `<div style="text-align:center"><canvas data-l="${b.letter}" width="40" height="40" style="width:52px;height:52px;border:2px solid ${b.blank ? '#ccc' : b.p < OMR.DIGIT_CONF ? '#f59e0b' : '#16a34a'};border-radius:6px"></canvas><div class="small"><b>${b.blank ? '·' : b.d}</b></div></div>`).join('')}</div>` : '';
+  const m = modal(`<h3>${i + 1}-р даалгавар <span class="mut">(зөв: ${esc(q.answer)})</span></h3>${crops}
+    ${gs.map((g, k) => `<label class="f" style="margin-bottom:8px">${k + 1}) хэсэг — ${g.length} цифр<input type="text" inputmode="numeric" data-k="${k}" value="${esc(parts[k].replace(/[_*]/g, ''))}" maxlength="${Math.max(g.length, parts[k].length)}" style="font-size:22px;letter-spacing:4px;width:100%"></label>`).join('')}
+    <div class="row end" style="margin-top:6px"><button class="btn pri" id="faOk">OK</button></div>`);
+  bs.forEach(b => { const cv = $(`canvas[data-l="${b.letter}"]`, m.el); if (cv) drawCrop(cv, b); });
+  const ins = $$('input[data-k]', m.el);
+  ins[0].focus();
+  const ok = () => { onOk(ins.map(x => x.value.replace(/\D/g, '')).join(',')); m.close(); };
+  $('#faOk', m.el).onclick = ok;
+  ins.forEach(x => x.onkeydown = ev => { if (ev.key === 'Enter') ok(); });
+}
+
 /* Камерын бүтэн дэлгэцийн горимын үр дүн: нэг дэлгэцэд багтана, гүйлгэх шаардлагагүй */
 function showScanPanel(r) {
   const panel = $('#sfPanel'), frozen = $('#sfFrozen'), vid = $('#vid');
-  const e = r.exam, qs = r.questions, ans = r.answers;
+  const e = r.exam, ans = r.answers;
+  let qs = r.questions;
   let code = r.code != null ? r.code : r.qr.code, codeLow = !!r.codeLow;
   const lowSet = new Set(r.lowConf || []);
   const lowQ = new Set([...lowSet].map(k => +k.split(':')[0]));
@@ -996,6 +1167,7 @@ function showScanPanel(r) {
     Scanner.paused = false; Scanner.last = null;
     const s = $('#camSt'); s.textContent = 'Дараагийн хуудсыг харуулна уу'; s.className = 'sf-st';
   };
+  if (!r.variant) { panel.hidden = false; return chooseVariant(r, panel, () => showScanPanel(r), resume); }
   const studs = DB.data.students.slice().sort((a, b) => byClass(a.cls, b.cls) || byName(a, b));
   const render = () => {
     const st = DB.studentByCode(code), g = gradeAnswers(qs, ans);
@@ -1011,19 +1183,21 @@ function showScanPanel(r) {
     panel.innerHTML = `
       <div class="sf-head">
         <div class="sf-score"><b>${fmtNum(g.score)}</b><span>/${fmtNum(g.max)}</span><em>${fmtNum(p100)}%</em><i class="badge ${p100 >= 70 ? 'easy' : p100 >= 60 ? 'mid' : 'hard'}">${letterGrade(p100)}</i></div>
-        <div class="sf-who">${who}<div class="mut small">${esc(e.name)} · Хувилбар ${r.variant}</div></div>
+        <div class="sf-who">${who}<div class="mut small">${esc(e.name)}</div>
+          <div class="row tight" style="margin-top:4px">${e.variants.map((_, k) => `<button class="btn sm ${r.variant === k + 1 ? 'pri' : ''}" data-var="${k + 1}" style="padding:3px 9px">${k + 1}</button>`).join('')}</div></div>
       </div>
       ${needPick || !r.qr.code ? `<select id="sfSt" class="w100 sf-sel"><option value="">— сурагч сонгох —</option>${studs.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(s.cls)} · ${esc(s.last)} ${esc(s.first)} (${esc(s.code)})</option>`).join('')}</select>` : ''}
       ${warns.length ? `<div class="sf-warn">⚠ ${warns.join(' · ')}</div>` : ''}
       <div class="sf-grid">${qs.map((q, i) => {
         const d = g.details[i], a = ans[i] || '';
         let shown = a || '–';
-        if (q.type === 'fill') { let pos = 0; shown = fillGroups(q).map(gr => { const x = a.substr(pos, gr.length); pos += gr.length; return x; }).join(',').replace(/_/g, '·'); }
+        if (q.type === 'fill') shown = fillShow(q, a);
         const cls = d.ok ? 'ok' : (d.s > 0 ? 'part' : 'no');
         return `<button class="ac ${cls} ${q.type === 'fill' ? 'wide' : ''} ${lowQ.has(i) ? 'low' : ''}" data-i="${i}"><small>${i + 1}</small>${esc(shown)}</button>`;
       }).join('')}</div>
       <div class="sf-btns"><button class="btn lg" id="sfSkip">Алгасах</button><button class="btn ok lg" id="sfSave">✓ Хадгалах</button></div>`;
     if ($('#sfSt')) $('#sfSt').onchange = ev => { code = ev.target.value; codeLow = false; render(); };
+    $$('[data-var]', panel).forEach(b => b.onclick = () => { r.variant = +b.dataset.var; qs = r.questions = DB.variantQuestions(e, r.variant - 1); render(); });
     $('#sfSkip').onclick = resume;
     $('#sfSave').onclick = () => {
       if (!code) return toast('Сурагчийг сонгоно уу', 'warn');
@@ -1039,14 +1213,8 @@ function showScanPanel(r) {
         const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${LETTERS[k]}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div><p class="mut small">Зөв хариулт: <b>${esc(q.answer)}</b></p>`);
         m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; m.close(); render(); } };
       } else {
-        const n = fillLetterCount(q), bs = (r.boxes || []).filter(b => b.q === i);
-        const m = modal(`<h3>${i + 1}-р даалгавар <span class="mut">(зөв: ${esc(q.answer)})</span></h3>${bs.length ? `<div class="row" style="gap:8px;margin-bottom:10px">${bs.map(b => `<div style="text-align:center"><canvas data-l="${b.letter}" width="40" height="40" style="width:56px;height:56px;border:2px solid ${b.blank ? '#ccc' : b.p < OMR.DIGIT_CONF ? '#f59e0b' : '#16a34a'};border-radius:6px"></canvas><div class="small"><b>${b.blank ? '·' : b.d}</b></div></div>`).join('')}</div>` : ''}
-          <input type="text" inputmode="numeric" id="fa" value="${esc((ans[i] || '').replace(/[_*]/g, ''))}" maxlength="${n}" style="font-size:22px;letter-spacing:4px;width:100%">
-          <div class="row end" style="margin-top:10px"><button class="btn pri" id="faOk">OK</button></div>`);
-        bs.forEach(b => drawCrop($(`canvas[data-l="${b.letter}"]`, m.el), b));
-        const inp = $('#fa', m.el); inp.focus();
-        const ok = () => { ans[i] = (inp.value.replace(/\D/g, '') + '_'.repeat(n)).slice(0, n); bs.forEach(b => lowSet.delete(i + ':' + b.letter)); lowQ.delete(i); m.close(); render(); };
-        $('#faOk', m.el).onclick = ok; inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); };
+        const bs = (r.boxes || []).filter(b => b.q === i);
+        fillEditModal(q, i, ans[i], bs, v => { ans[i] = v; bs.forEach(b => lowSet.delete(i + ':' + b.letter)); lowQ.delete(i); render(); });
       }
     });
   };

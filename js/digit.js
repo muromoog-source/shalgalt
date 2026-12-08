@@ -70,6 +70,16 @@ const DIGIT = {
     return { d, p: probs[d], probs };
   },
 
+  /* Найдвартай байдлыг нэмэх: зургийг ±1 пикселээр шилжүүлсэн 5 хувилбарын магадлалыг дундажлана */
+  predictTTA(x) {
+    const shift = (dx, dy) => { const o = new Float32Array(784); for (let y = 0; y < 28; y++) for (let xx = 0; xx < 28; xx++) { const sx = xx - dx, sy = y - dy; if (sx >= 0 && sy >= 0 && sx < 28 && sy < 28) o[y * 28 + xx] = x[sy * 28 + sx]; } return o; };
+    const vs = [x, shift(1, 0), shift(-1, 0), shift(0, 1), shift(0, -1)];
+    const probs = new Array(10).fill(0);
+    vs.forEach(v => this.predict(v).probs.forEach((p, k) => probs[k] += p / vs.length));
+    let d = 0; for (let k = 1; k < 10; k++) if (probs[k] > probs[d]) d = k;
+    return { d, p: probs[d], probs };
+  },
+
   /* Нүдний зургийг (ink: Float32Array n*n, 0..1) MNIST хэлбэрт оруулах.
      null буцаавал хоосон нүд. */
   normalize(ink, n) {

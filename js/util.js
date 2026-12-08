@@ -65,7 +65,8 @@ function fmtDate(ts) {
 /* Монгол хэлний харьцуулалт */
 const collator = new Intl.Collator('mn');
 const byName = (a, b) => collator.compare(a.last + a.first, b.last + b.first);
-const byClass = (a, b) => collator.compare(a, b);
+const byClass = (a, b) => (parseInt(a, 10) || 999) - (parseInt(b, 10) || 999) || collator.compare(String(a), String(b));
+const normCls = c => { c = String(c || '').trim().replace(/\s+/g, ''); const m = c.match(/^(\d+)(.*)$/); return m ? m[1] + m[2].toUpperCase() : c.toUpperCase(); };
 
 /* Нөхөх даалгаврын текстийн [ab] → нүдтэй үсэг */
 function renderBlanks(html) {
@@ -76,3 +77,16 @@ function fillLetterCount(q) {
   return q.answer.replace(/[^0-9]/g, '').length;
 }
 function fillGroups(q) { return q.answer.split(',').map(s => s.trim()); }
+
+/* Нөхөх даалгаврын бичсэн хариулт → хэсэг бүрийн мөр.
+   Шинэ формат: '60_,126_' (таслалаар, '_' = хоосон нүд). Хуучин формат: '60126' (үсэг бүрт нэг цифр). */
+function fillParts(q, a) {
+  a = String(a || '');
+  const gs = fillGroups(q);
+  if (a.includes(',')) { const p = a.split(','); return gs.map((_, k) => p[k] || ''); }
+  if (gs.length === 1) return [a];
+  let pos = 0;
+  return gs.map(g => { const x = a.substr(pos, g.length); pos += g.length; return x; });
+}
+function fillShow(q, a) { return fillParts(q, a).map(p => p.replace(/_/g, '') || '·').join(','); }
+function fillBlank(a) { return !String(a || '').replace(/[_,]/g, ''); }

@@ -26,7 +26,7 @@ const XLS = {
         if (!first && full) { const p = full.split(/\s+/); last = p.slice(0, -1).join(' '); first = p[p.length - 1]; }
         if (!first && !last) continue;
         const cls = this.col(r, 'Анги', 'Бүлэг', 'Class') || name;
-        out.push({ cls, last, first, code: this.col(r, 'Код', 'Шифр', 'Code') });
+        out.push({ cls: normCls(cls), last, first, code: this.col(r, 'Код', 'Шифр', 'Code') });
       }
     }
     return out;

@@ -228,15 +228,49 @@ const OMR = {
         for (const qd of quads.slice(1)) if (tryQuad(qd)) break;
       }
     }
-    if (!H) return { ok: false, error: 'QR код уншигдсангүй — гэрэлтүүлэг, фокусыг шалгана уу', G, corners: tries[0] };
+    if (!H) {
+      const t = tries[0];
+      const h = this.homography(SHEET.M, t.map(p => [p.x, p.y]));
+      const ctx = { G, I, H: h, quad: quads[0], corners: t, alt: this.homography(SHEET.M, tries[1].map(p => [p.x, p.y])) };
+      if (opts.qr) return this.readWith(ctx, opts.qr, true);
+      return { ok: false, needQr: true, error: 'QR код уншигдсангүй — шалгалтаа сонгоод уншуулж болно', G, corners: t, ctx };
+    }
+    return this.readWith({ G, I, H, quad, corners }, qr);
+  },
+
+  /* Хуудасны байрлал (H) мэдэгдсэн үед: шалгалтын загвараар хариултыг унших.
+     manual=true: QR-гүй, багш шалгалтаа сонгосон */
+  readWith(ctx, qr, manual) {
+    const { G, I, quad, corners } = ctx;
+    let H = ctx.H;
     const exam = DB.exam(qr.examId);
     if (!exam) return { ok: false, error: `Энэ төхөөрөмжид "${qr.examId}" шалгалт алга. Тохиргоо → Өгөгдөл импортлох.`, G, qr };
-    const qs = DB.variantQuestions(exam, qr.variant - 1);
-    const L = sheetLayout(qs, exam, qr.mode);
+    const common = !!qr.common;
+    const struct = common ? examStructure(exam) : null;
+    if (common && !struct) return { ok: false, error: 'Шалгалтын хувилбаруудын бүтэц өөрчлөгдсөн тул энэ хуудсыг уншиж чадахгүй', G, qr };
+    let variant = qr.variant || 0;
+    if (!common && !variant) return { ok: false, error: 'QR-д хувилбар алга', G, qr };
+    const shape = common ? structQuestions(struct) : DB.variantQuestions(exam, variant - 1);
+    const L = sheetLayout(common ? null : shape, exam, qr.mode, common);
     const pxmm = quad.B / (SHEET.M[3][1] - SHEET.M[0][1]);
     const winR = Math.max(4, Math.round(pxmm * 5));
+    // QR-гүй үед хуудасны чиг тодорхойгүй: 2 чигээс тэмдгүүдийн будалт илүү «хариулт шиг» байгааг сонгоно
+    if (manual && ctx.alt) {
+      // Толгой хэсгийн хэвтээ хар шугам (y = 48.5 мм) зөв чигт бараан харагдана — түүгээр чигийг сонгоно
+      const lineScore = h => {
+        let n = 0;
+        for (let x = 16; x <= 132; x += 4) {
+          let mn = 255;
+          for (let dy = -1; dy <= 1; dy += 0.25) { const [u, v] = h(x, 48.5 + dy); const ui = Math.round(u), vi = Math.round(v); if (ui >= 0 && vi >= 0 && ui < G.w && vi < G.h) mn = Math.min(mn, G.g[vi * G.w + ui]); }
+          const [u, v] = h(x, 48.5); const ui = Math.round(u), vi = Math.round(v);
+          if (ui >= 0 && vi >= 0 && ui < G.w && vi < G.h && mn < this.boxMean(I, G.w, G.h, ui, vi, winR) * 0.75) n++;
+        }
+        return n;
+      };
+      if (lineScore(ctx.alt) > lineScore(H)) H = ctx.alt;
+    }
     const marks = [];
-    for (const b of L.bubbles) {
+    for (const b of [...L.bubbles, ...(L.varBubbles || [])]) {
       let dark = 0, tot = 0;
       const rr = b.r * 0.62;
       for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
@@ -251,24 +285,36 @@ const OMR = {
       const [cx, cy] = H(b.x, b.y);
       marks.push(Object.assign({}, b, { f: tot ? dark / tot : 0, cx, cy, pr: b.r * pxmm }));
     }
+    // Хувилбар: QR-д байхгүй бол будсан дугуйгаас
+    let varIssue = null;
+    if (common && !variant) {
+      const vm = marks.filter(m => m.kind === 'var').sort((a, b) => b.f - a.f);
+      const on = vm.filter(m => m.f >= this.FILL_T && m.f > vm[0].f - 0.25);
+      if (on.length === 1) { variant = on[0].opt + 1; on[0].on = true; }
+      else { varIssue = on.length ? 'multi' : 'none'; on.forEach(m => m.on = true); }
+    }
+    const qs = variant ? DB.variantQuestions(exam, variant - 1) : null;
     const boxes = L.boxes.map(bx => this.readBox(G, H, bx, pxmm));
-    const answers = this.decide(qs, marks, boxes);
+    const answers = this.decide(shape, marks.filter(m => m.kind !== 'var'), boxes);
     const lowConf = boxes.filter(b => !b.blank && b.p < this.DIGIT_CONF).map(b => b.q + ':' + b.letter);
     // Сурагчийн код: QR-д байвал түүнийг, үгүй бол гараар бичсэн 4 цифрийг уншина
     let code = qr.code, codeSrc = 'qr', codeLow = false, codeBoxes = [], codeRaw = '', codeCands = [];
     if (!code) {
       codeBoxes = L.codeBoxes.map(bx => this.readBox(G, H, bx, pxmm));
-      const m = this.matchCode(codeBoxes);
+      const m = this.matchCode(codeBoxes, exam);
       code = m.code; codeSrc = 'hand'; codeLow = m.low; codeRaw = m.raw; codeCands = m.cands;
     }
-    return { ok: true, qr, exam, variant: qr.variant, questions: qs, answers, marks, boxes, lowConf, corners, G, H,
-      code, codeSrc, codeLow, codeBoxes, codeRaw, codeCands };
+    return { ok: true, qr, exam, variant: variant || null, varIssue, common, questions: qs, answers, marks, boxes, lowConf, corners, G, H,
+      code, codeSrc, codeLow, codeBoxes, codeRaw, codeCands, manualQr: !!manual, ctx: Object.assign({}, ctx, { H }) };
   },
 
   /* Гараар бичсэн кодыг бүртгэлтэй кодуудтай магадлалаар тулгах */
-  matchCode(boxes) {
+  matchCode(boxes, exam) {
     const raw = boxes.map(b => b.blank ? '_' : String(b.d)).join('');
-    const known = DB.data.students.map(s => s.code).filter(c => /^\d{4}$/.test(c));
+    let pool = DB.data.students;
+    // Шалгалтын анги (жишээ нь 10) мэдэгдэж байвал зөвхөн тэр түвшний сурагчдаас хайна — андуурах магадлал эрс буурна
+    if (exam && exam.grade) { const g = pool.filter(s => parseInt(s.cls, 10) === +exam.grade); if (g.length) pool = g; }
+    const known = pool.map(s => s.code).filter(c => /^\d{4}$/.test(c));
     if (raw === '____') return { code: '', raw, low: true, cands: [] };
     if (!known.length) return { code: raw.includes('_') ? '' : raw, raw, low: raw.includes('_') || boxes.some(b => !b.blank && b.p < this.DIGIT_CONF), cands: [] };
     const sc = known.map(c => {
@@ -278,7 +324,8 @@ const OMR = {
     }).sort((a, b) => b.ll - a.ll);
     const best = sc[0], second = sc[1];
     const margin = second ? best.ll - second.ll : 99;
-    const low = !(margin > Math.log(30) && best.minp > 0.02);
+    // Эргэлзээтэй гэж тэмдэглэх: 2-р нэр дэвшигчээс 100 дахин ихгүй, эсвэл аль нэг цифр маш бага магадлалтай
+    const low = !(margin > Math.log(100) && best.minp > 0.08);
     return { code: best.code, raw, low, cands: sc.slice(0, 5).map(x => x.code) };
   },
 
@@ -318,11 +365,12 @@ const OMR = {
     const x = DIGIT.normalize(ink, N);
     const [ux, vy] = H(cx, cy);
     const quad = [[bx.x, bx.y], [bx.x + bx.w, bx.y], [bx.x + bx.w, bx.y + bx.h], [bx.x, bx.y + bx.h]].map(([a, b]) => H(a, b));
-    if (!x) return { q: bx.q, letter: bx.letter, blank: true, d: null, p: 1, crop, cx: ux, cy: vy, quad, pr: pxmm };
-    const r = DIGIT.predict(x);
-    return { q: bx.q, letter: bx.letter, blank: false, d: r.d, p: r.p, probs: r.probs, crop, norm: x, cx: ux, cy: vy, quad, pr: pxmm };
+    if (!x) return { q: bx.q, letter: bx.letter, group: bx.group, gpos: bx.gpos, blank: true, d: null, p: 1, crop, cx: ux, cy: vy, quad, pr: pxmm };
+    const r = DIGIT.predictTTA(x);
+    return { q: bx.q, letter: bx.letter, group: bx.group, gpos: bx.gpos, blank: false, d: r.d, p: r.p, probs: r.probs, crop, norm: x, cx: ux, cy: vy, quad, pr: pxmm };
   },
 
+  /* Хариултыг унших. Нөхөх даалгавар: хэсэг бүрийг таслалаар тусгаарласан мөр ('_' = хоосон нүд) */
   decide(qs, marks, boxes = []) {
     const T = this.FILL_T;
     const pick = arr => {
@@ -339,19 +387,17 @@ const OMR = {
         r.sel.forEach(m => m.on = true);
         return r.v === null ? LETTERS[r.sel[0].opt] : r.v;
       }
-      const n = fillLetterCount(q);
-      let s = '';
       const bs = boxes.filter(b => b.q === qi);
-      if (bs.length) {
-        for (let li = 0; li < n; li++) { const b = bs.find(x => x.letter === li); s += b && !b.blank ? String(b.d) : '_'; }
+      return fillGroups(q).map((g, gi) => {
+        let s = '';
+        for (let j = 0; j < g.length; j++) {
+          if (bs.length) { const b = bs.find(x => x.group === gi && x.gpos === j); s += b && !b.blank ? String(b.d) : '_'; continue; }
+          const r = pick(mine.filter(m => m.group === gi && m.gpos === j));
+          r.sel.forEach(m => m.on = true);
+          s += r.v === null ? String(r.sel[0].digit) : (r.v === '' ? '_' : '*');
+        }
         return s;
-      }
-      for (let li = 0; li < n; li++) {
-        const r = pick(mine.filter(m => m.letter === li));
-        r.sel.forEach(m => m.on = true);
-        s += r.v === null ? String(r.sel[0].digit) : (r.v === '' ? '_' : '*');
-      }
-      return s;
+      }).join(',');
     });
   },
 
@@ -374,7 +420,7 @@ const OMR = {
     const qs = res.questions;
     for (const b of [...(res.boxes || []), ...(res.codeBoxes || [])]) {
       const low = !b.blank && b.p < this.DIGIT_CONF;
-      const want = b.q >= 0 ? qs[b.q].answer.replace(/[^0-9]/g, '')[b.letter] : null;
+      const want = b.q >= 0 && qs ? keyDigit(qs[b.q], b) : null;
       c.strokeStyle = b.blank ? '#9ca3af' : low ? '#f59e0b' : want == null ? '#2563eb' : (String(b.d) === want ? '#16a34a' : '#dc2626');
       c.lineWidth = 3;
       c.beginPath(); b.quad.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke();
@@ -384,12 +430,13 @@ const OMR = {
       }
     }
     for (const m of res.marks) {
-      const q = qs[m.q];
-      const isKey = isKeyBubble(q, m);
+      const q = qs && qs[m.q];
+      const neutral = m.kind === 'var' || !q;          // хувилбарын дугуй эсвэл хувилбар тодорхойгүй
+      const isKey = !neutral && isKeyBubble(q, m);
       c.lineWidth = 2;
       if (m.on) {
-        c.strokeStyle = isKey ? '#16a34a' : '#dc2626';
-        c.fillStyle = isKey ? 'rgba(22,163,74,.35)' : 'rgba(220,38,38,.35)';
+        c.strokeStyle = neutral ? '#2563eb' : isKey ? '#16a34a' : '#dc2626';
+        c.fillStyle = neutral ? 'rgba(37,99,235,.35)' : isKey ? 'rgba(22,163,74,.35)' : 'rgba(220,38,38,.35)';
         c.beginPath(); c.arc(m.cx, m.cy, m.pr * 1.25, 0, 7); c.fill(); c.stroke();
       } else if (isKey) {
         c.strokeStyle = '#2563eb';
