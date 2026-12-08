@@ -283,3 +283,6 @@ body.scanning { overflow: hidden; }
 .badge.open { background: #f3e8ff; color: #6b21a8; }
 .open-grid input.os { width: 58px; padding: 5px 6px; text-align: center; font-size: 15px; }
 @media (max-width: 760px) { .subj-sel { max-width: 110px; font-size: 12px; } }
+
+.qc-main table.qt { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.qc-main table.qt td { border: 1px solid var(--line); padding: 3px 6px; }

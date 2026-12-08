@@ -30,7 +30,7 @@ function examStructure(exam) {
     const qs = vs.map(v => v[i]);
     const type = qs[0].type;
     if (qs.some(q => q.type !== type)) return null;
-    if (type === 'mc') st.push({ type, nOpts: Math.max(...qs.map(q => (q.options || []).filter(o => String(o).trim() !== '').length || 5)), cyr: qs.some(q => q.cyr) });
+    if (type === 'mc') st.push({ type, nOpts: Math.max(...qs.map(q => (q.options || []).filter(o => String(o).trim() !== '').length || 5)), cyr: qs.some(q => q.cyr), lab: qs.every(q => q.lab && String(q.lab) === String(qs[0].lab)) ? qs[0].lab : undefined });
     else if (type === 'open') st.push({ type, points: Math.max(...qs.map(q => +q.points || 0)) });
     else {
       const gl = [];
@@ -42,7 +42,7 @@ function examStructure(exam) {
 }
 /* Бүтцээс хуурамч асуултууд (байршил тооцоход) */
 function structQuestions(st) {
-  return st.map(s => s.type === 'mc' ? { type: 'mc', options: Array.from({ length: s.nOpts }, () => 'x'), cyr: s.cyr } : s.type === 'open' ? { type: 'open', points: s.points }
+  return st.map(s => s.type === 'mc' ? { type: 'mc', options: Array.from({ length: s.nOpts }, () => 'x'), cyr: s.cyr, lab: s.lab } : s.type === 'open' ? { type: 'open', points: s.points }
     : { type: 'fill', answer: s.groups.map(l => '0'.repeat(l)).join(',') });
 }
 
@@ -230,6 +230,7 @@ function questionHtml(q, n) {
     body += '<div class="q-lines">' + '<div class="q-line"></div>'.repeat(Math.max(1, Math.min(8, q.lines || Math.ceil(+q.points) + 1))) + '</div>';
   }
   const pts = q.type !== 'mc' ? `<span class="q-pts">(${fmtNum(+q.points)} оноо)</span>` : '';
+  if (q.imgBlock && img) { const k = body.indexOf('</div>') + 6; body = body.slice(0, k) + img + body.slice(k); return `<div class="q-block img-block">${body}${pts}<div style="clear:both"></div></div>`; }
   return `<div class="q-block ${q.image ? 'has-img' : ''}">${img}${body}${pts}<div style="clear:both"></div></div>`;
 }
 

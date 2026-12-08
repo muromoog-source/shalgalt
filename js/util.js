@@ -93,7 +93,7 @@ function fillBlank(a) { return !String(a || '').replace(/[_,]/g, ''); }
 
 /* Сонголтын үсэг: газарзүй зэрэг кирилл (А Б В Г) эсвэл латин (A B C D E). Дотооддоо үргэлж A–E хадгална. */
 const CYR_L = 'АБВГД';
-function optL(q, k) { return (q && q.cyr ? CYR_L : LETTERS)[k] || ''; }
+function optL(q, k) { return (q && q.lab ? q.lab : q && q.cyr ? CYR_L : LETTERS)[k] || ''; }
 /* Хариултыг харуулах: сонгох → үсэг, задгай → «оноо/дээд» эсвэл ✍ (багш оруулаагүй), нөхөх → хэсгүүд */
 function ansShow(q, a) {
   if (!q) return a || '–';
