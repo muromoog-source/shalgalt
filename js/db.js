@@ -157,15 +157,19 @@ function gradeAnswers(questions, answers) {
     const a = answers[i] == null ? '' : answers[i];
     max += +q.points || 0;
     let s = 0, groups = null;
+    let pending = false;
     if (q.type === 'mc') {
       s = a === q.answer ? +q.points : 0;
+    } else if (q.type === 'open') {          // задгай: багш гараар оруулсан оноо ('' = хараахан оруулаагүй)
+      if (a === '' || a == null) pending = true;
+      else s = Math.max(0, Math.min(+q.points, parseFloat(String(a).replace(',', '.')) || 0));
     } else {
       const gs = fillGroups(q), parts = fillParts(q, a);
       groups = gs.map((g, k) => parts[k].replace(/_/g, '') === g);
       s = (+q.points) * groups.filter(Boolean).length / gs.length;
     }
     score += s;
-    return { s: Math.round(s * 100) / 100, ok: s >= (+q.points) - 1e-9, groups };
+    return { s: Math.round(s * 100) / 100, ok: s >= (+q.points) - 1e-9, groups, pending };
   });
   return { score: Math.round(score * 100) / 100, max, details };
 }

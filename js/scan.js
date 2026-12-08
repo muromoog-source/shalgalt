@@ -382,6 +382,7 @@ const OMR = {
     };
     return qs.map((q, qi) => {
       const mine = marks.filter(m => m.q === qi);
+      if (q.type === 'open') return '';       // багш дараа нь гараар оруулна
       if (q.type === 'mc') {
         const r = pick(mine);
         r.sel.forEach(m => m.on = true);

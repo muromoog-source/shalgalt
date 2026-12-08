@@ -30,7 +30,8 @@ function examStructure(exam) {
     const qs = vs.map(v => v[i]);
     const type = qs[0].type;
     if (qs.some(q => q.type !== type)) return null;
-    if (type === 'mc') st.push({ type, nOpts: Math.max(...qs.map(q => (q.options || []).filter(o => String(o).trim() !== '').length || 5)) });
+    if (type === 'mc') st.push({ type, nOpts: Math.max(...qs.map(q => (q.options || []).filter(o => String(o).trim() !== '').length || 5)), cyr: qs.some(q => q.cyr) });
+    else if (type === 'open') st.push({ type, points: Math.max(...qs.map(q => +q.points || 0)) });
     else {
       const gl = [];
       qs.forEach(q => fillGroups(q).forEach((g, k) => { gl[k] = Math.max(gl[k] || 0, g.length); }));
@@ -41,7 +42,7 @@ function examStructure(exam) {
 }
 /* Бүтцээс хуурамч асуултууд (байршил тооцоход) */
 function structQuestions(st) {
-  return st.map(s => s.type === 'mc' ? { type: 'mc', options: Array.from({ length: s.nOpts }, () => 'x') }
+  return st.map(s => s.type === 'mc' ? { type: 'mc', options: Array.from({ length: s.nOpts }, () => 'x'), cyr: s.cyr } : s.type === 'open' ? { type: 'open', points: s.points }
     : { type: 'fill', answer: s.groups.map(l => '0'.repeat(l)).join(',') });
 }
 
@@ -52,16 +53,17 @@ function sheetLayout(questions, exam, mode, common) {
   const bubbles = [];  // {q, kind:'mc'|'fill'|'var', opt|letter,digit, group, x,y,r}
   const items = [];    // хэвлэхэд зориулсан бичвэрүүд
   const W = S.WRITE, colW = S.COLS[1] - S.COLS[0] - 1;
-  const maxLen = Math.max(1, ...questions.filter(q => q.type !== 'mc').flatMap(q => fillGroups(q).map(g => g.length)));
+  const maxLen = Math.max(1, ...questions.filter(q => q.type === 'fill').flatMap(q => fillGroups(q).map(g => g.length)));
   const gMax = Math.min(1.3, (colW - W.x0) / ((maxLen - 1) * W.pitch + W.bw));
 
   const blocks = questions.map((q, qi) => {
+    if (q.type === 'open') return null;      // задгай даалгаврыг багш сайтад гараар оруулна — хуудсанд гарахгүй
     if (q.type === 'mc') {
       const n = Math.max(2, Math.min(5, (q.options || []).filter(o => String(o).trim() !== '').length || 5));
       return { h: S.MC.rowH, emit(x0, y, f) {
         const cy = y + S.MC.rowH * f / 2;
         items.push({ t: 'num', x: x0, y: cy, text: (qi + 1) + '.' });
-        for (let k = 0; k < n; k++) bubbles.push({ q: qi, kind: 'mc', opt: k, x: x0 + S.MC.x0 + k * S.MC.pitch, y: cy, r: S.MC.r, label: LETTERS[k] });
+        for (let k = 0; k < n; k++) bubbles.push({ q: qi, kind: 'mc', opt: k, x: x0 + S.MC.x0 + k * S.MC.pitch, y: cy, r: S.MC.r, label: optL(q, k) });
       } };
     }
     const groups = fillGroups(q);
@@ -97,6 +99,7 @@ function sheetLayout(questions, exam, mode, common) {
     } };
   });
 
+  for (let k = blocks.length - 1; k >= 0; k--) if (!blocks[k]) blocks.splice(k, 1);
   const nC = S.COLS.length, avail = S.COL_Y1 - S.COL_Y0;
   const assign = T => {
     const cols = [[]], hs = [0];
@@ -178,7 +181,9 @@ function renderSheet(exam, vi, student, opts = {}) {
   h += `<div class="sh-name" style="left:18mm;top:38.6mm;width:84mm">${opts.printName && student ? esc(student.last + ' ' + student.first) : ''}</div>`;
   h += `<div class="sh-instr" style="left:14mm;top:42.5mm;width:120mm">${common ? '<b>Хувилбарынхаа дугаарыг будна</b> (А=1, Б=2, В=3, Г=4). ' : ''}Хар/хөх үзгээр дугуйг <b>бүрэн</b> будна:
     <span class="bub-ex filled"></span> зөв, <span class="bub-ex"></span><span class="bub-ex half"></span> буруу.
-    ${isWriteMode(exam) ? `Нөхөх даалгаварт нүд бүрт <b>нэг цифр</b>${common ? ', <b>зүүн нүднээс эхлэн</b>' : ''} томоор, тод бичнэ: <span class="wsample">0 1 2 3 4 5 6 7 8 9</span>` : 'Нөхөх даалгаварт мөр бүрт нэг цифр будна.'}</div>`;
+    ${(() => { const q0 = DB.variantQuestions(exam, 0), op = q0.map((q, i) => q.type === 'open' ? i + 1 : 0).filter(Boolean);
+      return op.length ? `Задгай даалгавар (${op[0]}–${op[op.length - 1]})-ыг <b>материал дээр</b> бичнэ, багш шалгаж оноо өгнө. ` : ''; })()}
+    ${!DB.variantQuestions(exam, 0).some(q => q.type === 'fill') ? '' : isWriteMode(exam) ? `Нөхөх даалгаварт нүд бүрт <b>нэг цифр</b>${common ? ', <b>зүүн нүднээс эхлэн</b>' : ''} томоор, тод бичнэ: <span class="wsample">0 1 2 3 4 5 6 7 8 9</span>` : 'Нөхөх даалгаварт мөр бүрт нэг цифр будна.'}</div>`;
   h += `<div class="sh-line" style="top:48.5mm"></div>`;
   for (const it of L.items) {
     if (it.t === 'num') h += `<div class="sh-num${it.left ? ' fh' : ''}" style="left:${mm(it.x)};top:${mm(it.y - 2)};width:7.3mm">${it.text}</div>`;
@@ -220,9 +225,11 @@ function questionHtml(q, n) {
     const plain = opts.map(o => String(o).replace(/<[^>]+>/g, ''));
     const maxLen = Math.max(...plain.map(s => s.length));
     const cls = maxLen <= 9 ? 'row5' : maxLen <= 22 ? 'row2' : 'row1';
-    body += `<div class="q-opts ${cls}">` + opts.map((o, k) => `<div><b>${LETTERS[k]}.</b> ${o}</div>`).join('') + `</div>`;
+    body += `<div class="q-opts ${cls}">` + opts.map((o, k) => `<div><b>${optL(q, k)}${q.cyr ? ')' : '.'}</b> ${o}</div>`).join('') + `</div>`;
+  } else if (q.type === 'open') {
+    body += '<div class="q-lines">' + '<div class="q-line"></div>'.repeat(Math.max(1, Math.min(8, q.lines || Math.ceil(+q.points) + 1))) + '</div>';
   }
-  const pts = q.type === 'fill' ? `<span class="q-pts">(${fmtNum(+q.points)} оноо)</span>` : '';
+  const pts = q.type !== 'mc' ? `<span class="q-pts">(${fmtNum(+q.points)} оноо)</span>` : '';
   return `<div class="q-block ${q.image ? 'has-img' : ''}">${img}${body}${pts}<div style="clear:both"></div></div>`;
 }
 

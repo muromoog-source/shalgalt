@@ -117,3 +117,8 @@
 .bub.var { color: #555; font-size: 6.5pt; font-weight: 700; }
 .sh-vlet { width: 3mm; text-align: center; font-size: 5.8pt; color: #333; font-weight: 700; line-height: 2.4mm; }
 .sh-vl { display: block; line-height: 2.6mm; font-size: 6.3pt; }
+
+/* Задгай даалгаврын бичих мөр */
+.q-lines { margin: 1mm 0 0 4mm; }
+.q-line { border-bottom: .2mm dotted #777; height: 6.2mm; }
+.page.material.c2 .q-line, .page.material.c3 .q-line, .page.material.c4 .q-line { height: 5.4mm; }

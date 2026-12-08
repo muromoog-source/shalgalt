@@ -7,6 +7,8 @@ const App = {
     $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b) return; if (b.dataset.p === '__more') return openMenu(); this.go(b.dataset.p); });
     window.addEventListener('hashchange', () => this.fromHash());
     window.addEventListener('afterprint', () => document.body.classList.remove('print-view'));
+    this.drawSubject();
+    $('#subjSel').onchange = e => this.setSubject(e.target.value);
     this.fromHash();
     Sync.init();
   },
@@ -32,9 +34,18 @@ const App = {
     window.scrollTo(0, keepScroll ? y : 0);
   },
   refresh() { this.go(this.page, this.state.arg, true, true); },   // байрлалаа хадгална
+  /* Сонгосон хичээлийн шалгалтууд ('' = бүх хичээл) */
+  subject: (() => { try { return localStorage.getItem('shalgalt_subject') || ''; } catch (e) { return ''; } })(),
+  exams() { return DB.data.exams.filter(e => !this.subject || (e.subject || 'Физик') === this.subject); },
+  subjects() { return [...new Set(DB.data.exams.map(e => e.subject || 'Физик').concat(DB.data.questions.map(qSubject)))].sort(byClass); },
+  setSubject(s) { this.subject = s; try { localStorage.setItem('shalgalt_subject', s); } catch (e) {} this.drawSubject(); this.refresh(); },
+  drawSubject() {
+    const el = $('#subjSel'); if (!el) return;
+    el.innerHTML = `<option value="">📘 Бүх хичээл</option>` + this.subjects().map(s => `<option ${s === this.subject ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  },
   examOptions(sel, withEmpty) {
     return (withEmpty ? '<option value="">— сонгох —</option>' : '') +
-      DB.data.exams.map(e => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
+      this.exams().map(e => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
   },
   classOptions(sel, all) {
     return (all ? `<option value="">${all}</option>` : '') + DB.classes().map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
@@ -104,7 +115,7 @@ function openMenu() {
 
 /* Шалгалт бүрийн явц: тухайн ангийн түвшний анги бүрээр уншуулсан хуудас / сурагчийн тоо */
 function examProgress() {
-  const exams = DB.data.exams.filter(e => DB.data.results.some(r => r.examId === e.id));
+  const exams = App.exams().filter(e => DB.data.results.some(r => r.examId === e.id));
   if (!exams.length) return '';
   return `<h3>Шалгалтын явц</h3><div class="grid-stats" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:16px">${exams.map(e => {
     const res = DB.data.results.filter(r => r.examId === e.id);
@@ -122,9 +133,16 @@ Pages.results = v => {
   const st = App.state.res = Object.assign({ exam: '', cls: '', q: '', tab: 'done', sel: new Set() }, App.state.res || {});
   const e = DB.exam(st.exam);
   const clsOf = r => { const s = DB.studentByCode(r.code); return s ? s.cls : (r.cls || 'Тодорхойгүй'); };
-  let rs = DB.data.results.filter(r => (!st.exam || r.examId === st.exam) && (!st.cls || clsOf(r) === st.cls));
+  if (st.exam && !App.exams().some(x => x.id === st.exam)) st.exam = '';
+  const subjIds = new Set(App.exams().map(x => x.id));
+  let rs = DB.data.results.filter(r => subjIds.has(r.examId) && (!st.exam || r.examId === st.exam) && (!st.cls || clsOf(r) === st.cls));
   if (st.q) { const q = st.q.toLowerCase(); rs = rs.filter(r => { const s = DB.studentByCode(r.code); return (r.code + ' ' + (s ? s.last + ' ' + s.first : '')).toLowerCase().includes(q); }); }
   rs.sort((a, b) => (b.scannedAt || 0) - (a.scannedAt || 0));
+  // задгай даалгаврын байрлал (шалгалт сонгосон үед)
+  const openPos = e ? DB.variantQuestions(e, 0).map((q, i) => q.type === 'open' ? i : -1).filter(i => i >= 0) : [];
+  const maxOf = i => Math.max(...e.variants.map((_, k) => +((DB.variantQuestions(e, k)[i] || {}).points || 0)));
+  const pendOpen = openPos.length ? rs.filter(r => openPos.some(i => r.answers[i] === '' || r.answers[i] == null)).length : 0;
+  if (st.tab === 'open' && !openPos.length) st.tab = 'done';
   // уншуулаагүй сурагчид (шалгалт сонгосон үед)
   const classes = DB.classes().filter(c => !e || !e.grade || parseInt(c, 10) === +e.grade);
   const done = new Set(DB.data.results.filter(r => r.examId === st.exam).map(r => r.code));
@@ -132,15 +150,38 @@ Pages.results = v => {
   v.innerHTML = pageHead('Үр дүн', 'Уншуулсан бүх хуудас. Шүүж хайх, засах, устгах, мөн уншуулаагүй сурагчдыг харах.',
     `<button class="btn pri" onclick="App.go('scan')">📷 Уншуулах</button><button class="btn" id="rxMan">⌨ Гараар оруулах</button><button class="btn" id="rxXls">📤 Excel</button>`) + `
   <div class="card"><div class="res-filters">
-    <select id="rxE"><option value="">Бүх шалгалт (${DB.data.results.length})</option>${DB.data.exams.map(x => `<option value="${esc(x.id)}" ${x.id === st.exam ? 'selected' : ''}>${esc(x.name)} (${DB.data.results.filter(r => r.examId === x.id).length})</option>`).join('')}</select>
+    <select id="rxE"><option value="">Бүх шалгалт</option>${App.exams().map(x => `<option value="${esc(x.id)}" ${x.id === st.exam ? 'selected' : ''}>${esc(x.name)} (${DB.data.results.filter(r => r.examId === x.id).length})</option>`).join('')}</select>
     <select id="rxC"><option value="">Бүх анги</option>${classes.map(c => `<option ${c === st.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <input type="search" id="rxQ" placeholder="Код эсвэл нэрээр хайх" value="${esc(st.q)}">
-    <div class="seg" id="rxT"><button data-t="done" class="${st.tab === 'done' ? 'on' : ''}">Уншуулсан (${rs.length})</button><button data-t="miss" class="${st.tab === 'miss' ? 'on' : ''}" ${e ? '' : 'disabled title="Шалгалт сонгоно уу"'}>Дутуу${e ? ' (' + missing.length + ')' : ''}</button></div>
+    <div class="seg" id="rxT"><button data-t="done" class="${st.tab === 'done' ? 'on' : ''}">Уншуулсан (${rs.length})</button><button data-t="miss" class="${st.tab === 'miss' ? 'on' : ''}" ${e ? '' : 'disabled title="Шалгалт сонгоно уу"'}>Дутуу${e ? ' (' + missing.length + ')' : ''}</button>${openPos.length ? `<button data-t="open" class="${st.tab === 'open' ? 'on' : ''}">✍ Задгай оноо${pendOpen ? ' (' + pendOpen + ')' : ''}</button>` : ''}</div>
   </div></div>
   <div id="rxBody"></div>
   <div class="actionbar" id="rxBar" hidden><b id="rxCnt"></b><button class="btn bad" id="rxDel">🗑 Сонгосныг устгах</button><button class="btn" id="rxNone">Болих</button></div>`;
   const body = $('#rxBody');
-  if (st.tab === 'miss' && e) {
+  if (st.tab === 'open' && e && openPos.length) {
+    // Багш задгай даалгаврыг шалгасны дараа оноог энд гараар оруулна
+    const list = rs.slice().sort((x, y) => byClass(clsOf(x), clsOf(y)) || collator.compare(((DB.studentByCode(x.code) || {}).last || '') + x.code, ((DB.studentByCode(y.code) || {}).last || '') + y.code));
+    body.innerHTML = list.length ? `<div class="note info" style="margin-bottom:10px">Задгай даалгаврыг шалгаад оноог оруулна. Хоосон = хараахан оруулаагүй. Утга оруулмагц хадгалагдана (Tab/Enter-ээр дараагийн нүд).</div>
+      <div class="tbl-wrap"><table class="t open-grid"><tr><th>Анги</th><th>Код</th><th>Овог нэр</th><th class="c">Хув.</th>${openPos.map(i => `<th class="c">${i + 1}<br><span class="mut small">/${fmtNum(maxOf(i))}</span></th>`).join('')}<th class="num">Задгай</th><th class="num">Нийт</th></tr>
+      ${list.map(r => { const s = DB.studentByCode(r.code), qs = DB.variantQuestions(e, (r.variant || 1) - 1), g = gradeAnswers(qs, r.answers);
+        return `<tr data-k="${esc(r.examId + '|' + r.code)}"><td>${esc(clsOf(r))}</td><td class="code">${esc(r.code)}</td><td>${s ? esc(s.last + ' ' + s.first) : '–'}</td><td class="c">${r.variant || '–'}</td>
+        ${openPos.map(i => `<td class="c"><input class="os" type="number" min="0" max="${qs[i] ? +qs[i].points : 0}" step="0.5" data-i="${i}" value="${esc(r.answers[i] == null ? '' : r.answers[i])}" title="${esc(qs[i] ? qs[i].answer : '')}"></td>`).join('')}
+        <td class="num" data-os>${fmtNum(openPos.reduce((t, i) => t + g.details[i].s, 0))}</td><td class="num" data-tot><b>${fmtNum(g.score)}</b>/${fmtNum(g.max)}</td></tr>`; }).join('')}</table></div>` : '<div class="card empty">Үр дүн алга</div>';
+    let tmr;
+    body.oninput = ev => {
+      const t = ev.target; if (!t.classList.contains('os')) return;
+      const tr = t.closest('tr'), r = DB.data.results.find(x => x.examId + '|' + x.code === tr.dataset.k); if (!r) return;
+      const max = +t.max, v = t.value.trim();
+      if (v !== '' && (isNaN(+v) || +v < 0 || +v > max)) { t.style.background = '#fee2e2'; return; }
+      t.style.background = v === '' ? '' : '#f0fdf4';
+      r.answers[+t.dataset.i] = v; r.openAt = Date.now();
+      const g = gradeAnswers(DB.variantQuestions(e, (r.variant || 1) - 1), r.answers);
+      tr.querySelector('[data-os]').textContent = fmtNum(openPos.reduce((s, i) => s + g.details[i].s, 0));
+      tr.querySelector('[data-tot]').innerHTML = `<b>${fmtNum(g.score)}</b>/${fmtNum(g.max)}`;
+      clearTimeout(tmr); tmr = setTimeout(() => DB.save(), 600);
+    };
+    body.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.classList.contains('os')) { ev.preventDefault(); const ins = $$('input.os', body); const k = ins.indexOf(ev.target); if (ins[k + 1]) ins[k + 1].focus(); } };
+  } else if (st.tab === 'miss' && e) {
     body.innerHTML = missing.length ? `<div class="note info" style="margin-bottom:10px">Эдгээр сурагчийн «${esc(e.name)}» шалгалтын хуудас уншуулагдаагүй байна.</div>
       <div class="tbl-wrap"><table class="t"><tr><th>Анги</th><th>Код</th><th>Овог нэр</th><th></th></tr>${missing.map(s => `<tr><td>${esc(s.cls)}</td><td class="code">${esc(s.code)}</td><td>${esc(s.last)} ${esc(s.first)}</td>
       <td class="num"><button class="btn sm" data-man="${esc(s.code)}">⌨ Гараар оруулах</button></td></tr>`).join('')}</table></div>` : '<div class="card empty">✓ Бүх сурагчийн хуудас уншуулагдсан</div>';
@@ -149,7 +190,7 @@ Pages.results = v => {
       ${rs.map(r => { const s = DB.studentByCode(r.code), x = DB.exam(r.examId); const g = x && r.variant ? gradeAnswers(DB.variantQuestions(x, r.variant - 1), r.answers) : { score: 0, max: 0 }; const k = r.examId + '|' + r.code;
         return `<tr><td class="c"><input type="checkbox" data-k="${esc(k)}" ${st.sel.has(k) ? 'checked' : ''}></td><td class="small">${fmtDate(r.scannedAt || 0)}${r.source === 'manual' ? ' <span class="badge">гараар</span>' : ''}</td>${st.exam ? '' : `<td class="small">${esc(x ? x.name : r.examId)}</td>`}
         <td>${esc(clsOf(r))}</td><td class="code">${esc(r.code)}</td><td>${s ? esc(s.last + ' ' + s.first) : '<span style="color:var(--warn)">бүртгэлгүй код</span>'}</td><td class="c">${r.variant}</td>
-        <td class="num"><b>${fmtNum(g.score)}</b>/${fmtNum(g.max)}</td><td class="num">${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</td>
+        <td class="num">${g.details && g.details.some(d => d.pending) ? '<span class="badge mid" title="Задгай оноо оруулаагүй">✍</span> ' : ''}<b>${fmtNum(g.score)}</b>/${fmtNum(g.max)}</td><td class="num">${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</td>
         <td class="num"><button class="btn sm" data-edit="${esc(k)}">Засах</button></td></tr>`; }).join('')}</table></div>` : '<div class="card empty">Үр дүн олдсонгүй</div>';
   }
   const bar = () => { $('#rxBar').hidden = !st.sel.size; $('#rxCnt').textContent = st.sel.size + ' үр дүн сонгосон'; };
@@ -327,9 +368,9 @@ function editStudent(s, cls) {
 
 /* ============================================================ АСУУЛТЫН САН */
 function qPreview(q, withAns = true) {
-  const opts = q.type === 'mc' ? `<div class="opts">${q.options.map((o, k) => `<span class="${withAns && LETTERS[k] === q.answer ? 'ok' : ''}">${LETTERS[k]}. ${o}</span>`).join('')}</div>`
-    : (withAns ? `<div class="opts"><span class="ok">Хариулт: ${esc(q.answer)}</span></div>` : '');
-  return `<div class="qc-main"><div class="meta"><span class="badge ${q.type}">${q.type === 'mc' ? 'Сонгох' : 'Нөхөх'}</span>
+  const opts = q.type === 'mc' ? `<div class="opts">${q.options.map((o, k) => `<span class="${withAns && LETTERS[k] === q.answer ? 'ok' : ''}">${optL(q, k)}. ${o}</span>`).join('')}</div>`
+    : (withAns ? `<div class="opts"><span class="ok">${q.type === 'open' ? 'Хариу, оноо өгөх заавар' : 'Хариулт'}: ${esc(q.answer)}</span></div>` : '');
+  return `<div class="qc-main"><div class="meta"><span class="badge ${q.type}">${TYPE_NAME[q.type] || q.type}</span><span class="badge">${esc(qSubject(q))}</span>
     <span class="badge">${esc(q.grade)}-р анги</span><span class="badge">${esc(q.topic)}</span><span class="badge">${fmtNum(+q.points)} оноо</span>
     ${q.variant ? `<span class="badge">Хув. ${q.variant}</span>` : ''}<span class="mut small">${esc(q.id)}</span></div>
     <div>${q.type === 'fill' ? renderBlanks(q.text) : q.text}</div>${opts}</div>
@@ -338,7 +379,7 @@ function qPreview(q, withAns = true) {
 
 Pages.bank = v => {
   const st = App.state.bank = App.state.bank || { grade: '', topic: '', type: '', text: '', limit: 60 };
-  const all = DB.data.questions;
+  const all = DB.data.questions.filter(q => !App.subject || qSubject(q) === App.subject);
   const list = all.filter(q => (!st.grade || q.grade == st.grade) && (!st.topic || q.topic === st.topic) && (!st.type || q.type === st.type) &&
     (!st.text || (q.text + ' ' + q.options.join(' ') + ' ' + q.id).toLowerCase().includes(st.text.toLowerCase())));
   const grades = [...new Set(all.map(q => q.grade))].filter(Boolean).sort((a, b) => a - b);
@@ -352,7 +393,7 @@ Pages.bank = v => {
     <div class="filters">
       <select id="fG"><option value="">Бүх анги</option>${grades.map(g => `<option ${g == st.grade ? 'selected' : ''} value="${g}">${g}-р анги</option>`).join('')}</select>
       <select id="fT"><option value="">Бүх сэдэв</option>${DB.topics(st.grade).map(t => `<option ${t === st.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <select id="fY"><option value="">Бүх төрөл</option><option value="mc" ${st.type === 'mc' ? 'selected' : ''}>Сонгох</option><option value="fill" ${st.type === 'fill' ? 'selected' : ''}>Нөхөх</option></select>
+      <select id="fY"><option value="">Бүх төрөл</option><option value="mc" ${st.type === 'mc' ? 'selected' : ''}>Сонгох</option><option value="fill" ${st.type === 'fill' ? 'selected' : ''}>Нөхөх</option><option value="open" ${st.type === 'open' ? 'selected' : ''}>Задгай</option></select>
       <input type="search" id="fS" placeholder="Хайх..." value="${esc(st.text)}" class="grow">
     </div>
   </div>
@@ -488,14 +529,14 @@ Pages.exams = (v, arg) => {
   [...sel].forEach(id => { if (!DB.exam(id)) sel.delete(id); });
   v.innerHTML = pageHead('Шалгалтууд', 'Шалгалт бүр олон хувилбартай. Засах, хэвлэх, уншуулах, анализ — бүгд эндээс. Хуучин шалгалтуудыг чагталж олноор нь устгаж болно.',
     '<button class="btn pri" id="exNew">+ Шинэ шалгалт</button>' + (DB.data.exams.length ? '<label class="pill"><input type="checkbox" id="exAll"> Бүгдийг сонгох</label>' : '')) + `
-  ${DB.data.exams.map(e => {
+  ${App.exams().map(e => {
     const qs = DB.variantQuestions(e, 0);
     const max = qs.reduce((a, q) => a + +q.points, 0);
     const nr = DB.data.results.filter(r => r.examId === e.id).length;
     const last = Math.max(0, ...DB.data.results.filter(r => r.examId === e.id).map(r => r.scannedAt || 0));
     return `<div class="card ${sel.has(e.id) ? 'ex-sel' : ''}" data-id="${esc(e.id)}"><div class="row">
       <input type="checkbox" class="ex-chk" data-chk="${esc(e.id)}" ${sel.has(e.id) ? 'checked' : ''} title="Сонгох">
-      <div class="grow"><b style="font-size:16px">${esc(e.name)}</b> ${e.builtin ? '<span class="badge">бэлэн</span>' : ''}<br>
+      <div class="grow"><span class="badge">${esc(e.subject || 'Физик')}</span> <b style="font-size:16px">${esc(e.name)}</b> ${e.builtin ? '<span class="badge">бэлэн</span>' : ''}<br>
       <span class="mut">${e.grade ? e.grade + '-р анги · ' : ''}${e.variants.length} хувилбар · ${e.variants.map(x => x.length).join('/')} даалгавар ·
       ${qs.filter(q => q.type === 'mc').length} сонгох + ${qs.filter(q => q.type === 'fill').length} нөхөх · ${fmtNum(max)} оноо · ${e.duration || 40} мин · ${nr} үр дүн${last ? ' · сүүлд ' + fmtDate(last).slice(0, 10) : ''}${e.created ? ' · үүсгэсэн ' + fmtDate(e.created).slice(0, 10) : ''}</span></div>
       <button class="btn sm" data-a="edit">Засах</button><button class="btn sm" data-a="print">🖨 Хэвлэх</button>
@@ -519,7 +560,7 @@ Pages.exams = (v, arg) => {
   $('#exClrRes').onclick = () => clearResults([...sel], () => App.refresh());
   $('#exDelSel').onclick = () => deleteExams([...sel], () => { sel.clear(); App.refresh(); });
   $('#exNew').onclick = () => {
-    const e = { id: 'ex' + uid(5), name: 'Шинэ шалгалт', grade: 10, duration: 40, variants: [[], [], [], []], created: Date.now() };
+    const e = { id: 'ex' + uid(5), name: 'Шинэ шалгалт', subject: App.subject || 'Физик', grade: 10, duration: 40, variants: [[], [], [], []], created: Date.now() };
     DB.data.exams.push(e); DB.save(); App.go('exams', e.id);
   };
   $$('.card[data-id]', v).forEach(c => c.addEventListener('click', ev => {
@@ -607,6 +648,7 @@ function examEditor(v, id) {
   v.innerHTML = `<div class="row"><button class="btn sm" onclick="App.go('exams')">← Буцах</button><h1 style="margin:0">Шалгалт засах</h1></div>
   <div class="card" style="margin-top:12px"><div class="row">
     <label class="f grow">Нэр<input type="text" id="exN" value="${esc(e.name)}"></label>
+    <label class="f">Хичээл<input type="text" id="exS" value="${esc(e.subject || 'Физик')}" list="subjList" style="width:130px"></label><datalist id="subjList">${App.subjects().map(s => `<option>${esc(s)}</option>`).join('')}</datalist>
     <label class="f">Анги<input type="number" id="exG" value="${esc(e.grade)}" style="width:80px"></label>
     <label class="f">Хугацаа (мин)<input type="number" id="exD" value="${esc(e.duration || 40)}" style="width:90px"></label>
     <label class="f">Нөхөх даалгаврын хариулт<select id="exF"><option value="write">Цифрээ нүдэнд бичнэ (камер таньна)</option><option value="bubble" ${isWriteMode(e) ? '' : 'selected'}>Цифр бүрийг дугуйгаар будна</option></select></label>
@@ -624,8 +666,8 @@ function examEditor(v, id) {
       <span class="tx">${esc(q.text.replace(/<[^>]+>/g, ' '))}</span>
       <button class="btn sm" data-a="up">↑</button><button class="btn sm" data-a="down">↓</button><button class="btn sm" data-a="view">Харах</button><button class="btn sm bad" data-a="rm">×</button></div>`).join('') || '<div class="empty">Даалгавар нэмээгүй байна</div>'}</div>
   </div>`;
-  const saveHead = () => { e.name = $('#exN').value; e.grade = +$('#exG').value || ''; e.duration = +$('#exD').value || 40; DB.save(); };
-  ['#exN', '#exG', '#exD'].forEach(s => $(s).onchange = saveHead);
+  const saveHead = () => { e.subject = $('#exS').value.trim() || 'Физик'; e.name = $('#exN').value; e.grade = +$('#exG').value || ''; e.duration = +$('#exD').value || 40; DB.save(); };
+  ['#exN', '#exG', '#exD', '#exS'].forEach(s => $(s).onchange = saveHead);
   $('#exF').onchange = ev => {
     if (nr && !confirmBox('Хариултын хуудасны загвар өөрчлөгдөнө. Өмнө хэвлэсэн хуудсууд уншигдахгүй болно. Үргэлжлүүлэх үү?')) { ev.target.value = isWriteMode(e) ? 'write' : 'bubble'; return; }
     e.fillMode = ev.target.value; DB.save(); App.refresh();
@@ -739,7 +781,8 @@ const PRINT_MODES = [
 ];
 
 Pages.print = v => {
-  const st = App.state.print = Object.assign({ exam: DB.data.exams[0] && DB.data.exams[0].id, mode: 'blank', cls: DB.classes()[0] || '', vars: null, assign: 'cycle', copies: 10, withSheet: true, names: DB.data.settings.printNames, paper: 'a4x2' }, App.state.print || {});
+  if (App.state.print && !App.exams().some(x => x.id === App.state.print.exam)) App.state.print.exam = (App.exams()[0] || {}).id;
+  const st = App.state.print = Object.assign({ exam: App.exams()[0] && App.exams()[0].id, mode: 'blank', cls: DB.classes()[0] || '', vars: null, assign: 'cycle', copies: 10, withSheet: true, names: DB.data.settings.printNames, paper: 'a4x2' }, App.state.print || {});
   const e = DB.exam(st.exam);
   if (e && (!st.vars || st.vars.length !== e.variants.length)) st.vars = e.variants.map(() => true);
   const qs0 = e ? DB.variantQuestions(e, 0) : [];
@@ -832,7 +875,8 @@ async function buildPrint(st) {
     for (const vi of vlist) {
       const qs = DB.variantQuestions(e, vi);
       root.insertAdjacentHTML('beforeend', `<div class="page plain"><h2>Түлхүүр — ${esc(e.name)} · Хувилбар ${vi + 1}</h2>
-        <div class="keygrid">${qs.map((q, i) => `<div><b>${i + 1}.</b> ${q.type === 'mc' ? q.answer : esc(q.answer)} <span style="color:#777">(${fmtNum(+q.points)})</span></div>`).join('')}</div>
+        <div class="keygrid">${qs.map((q, i) => `<div><b>${i + 1}.</b> ${esc(keyShow(q))} <span style="color:#777">(${fmtNum(+q.points)})</span></div>`).join('')}</div>
+        ${qs.some(q => q.type === 'open') ? `<div style="font-size:7.5pt;margin-top:2mm;line-height:1.3">${qs.map((q, i) => q.type === 'open' ? `<div><b>${i + 1}.</b> ${esc(q.answer)}</div>` : '').join('')}</div>` : ''}
         <p style="font-size:8pt;color:#555">Нийт ${fmtNum(qs.reduce((a, q) => a + +q.points, 0))} оноо. Нөхөх даалгаврын хариулт: таслалаар тусгаарласан хэсэг бүр оноог тэнцүү хуваана.</p></div>`);
       root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null, { key: true }));
       pages += 2;
@@ -1069,7 +1113,7 @@ function showScanResult(r, onDone) {
       <div class="ans-grid" style="margin-top:10px">${qs.map((q, i) => {
         const d = g.details[i], a = ans[i] || '';
         const cls = d.ok ? 'ok' : (d.s > 0 ? 'part' : 'no');
-        let shown = a || '–';
+        let shown = ansShow(q, a);
         if (q.type === 'fill') shown = fillShow(q, a);
         const low = lowQ.has(i);
         return `<div class="ans ${cls} ${/[*_]/.test(a) || !a || low ? 'warn' : ''}" data-i="${i}" ${low ? 'style="outline:2px solid #f59e0b"' : ''}><small>${i + 1}.${low ? ' ⚠ шалга' : ''}</small><b>${esc(shown)}</b><small>${d.ok ? '✓' : 'зөв: ' + esc(q.answer)}</small></div>`;
@@ -1097,8 +1141,9 @@ function showScanResult(r, onDone) {
     $$('.ans', box).forEach(el => el.onclick = () => editAnswer(qs[+el.dataset.i], +el.dataset.i));
   };
   const editAnswer = (q, i) => {
+    if (q.type === 'open') return openScoreModal(q, i, ans[i], v => { ans[i] = v; render(); });
     if (q.type === 'mc') {
-      const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${LETTERS[k]}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div>`);
+      const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${optL(q, k)}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div>`);
       m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; m.close(); render(); } };
     } else {
       const bs = (r.boxes || []).filter(b => b.q === i);
@@ -1121,6 +1166,17 @@ function pickExamForQr(cb) {
     <div class="row end" style="margin-top:12px"><button class="btn" id="pqOff">Цуцлах</button><button class="btn pri" id="pqOk">Сонгох</button></div>`);
   $('#pqOk', m.el).onclick = () => { cb(qrFor($('#pqE', m.el).value)); m.close(); };
   $('#pqOff', m.el).onclick = () => { cb(null); m.close(); };
+}
+
+/* Задгай даалгаврын оноо оруулах (багш) */
+function openScoreModal(q, i, cur, cb) {
+  const max = +q.points || 0;
+  const m = modal(`<h3>${i + 1}-р даалгавар — задгай (${fmtNum(max)} оноо)</h3>
+    <div class="mut small" style="margin-bottom:8px">${q.text.replace(/<[^>]+>/g, ' ').slice(0, 220)}</div>
+    ${q.answer ? `<div class="note info small" style="margin-bottom:10px"><b>Хариу, заавар:</b> ${esc(q.answer)}</div>` : ''}
+    <div class="pick-opts">${Array.from({ length: Math.floor(max) + 1 }, (_, k) => `<button class="${String(cur) === String(k) ? 'on' : ''}" data-v="${k}">${k}</button>`).join('')}
+    <button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Дараа оруулах</button></div>`);
+  m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { cb(ev.target.dataset.v); m.close(); } };
 }
 
 /* Хувилбар будаагүй / давхар будсан үед багшаар сонгуулах */
@@ -1190,7 +1246,7 @@ function showScanPanel(r) {
       ${warns.length ? `<div class="sf-warn">⚠ ${warns.join(' · ')}</div>` : ''}
       <div class="sf-grid">${qs.map((q, i) => {
         const d = g.details[i], a = ans[i] || '';
-        let shown = a || '–';
+        let shown = ansShow(q, a);
         if (q.type === 'fill') shown = fillShow(q, a);
         const cls = d.ok ? 'ok' : (d.s > 0 ? 'part' : 'no');
         return `<button class="ac ${cls} ${q.type === 'fill' ? 'wide' : ''} ${lowQ.has(i) ? 'low' : ''}" data-i="${i}"><small>${i + 1}</small>${esc(shown)}</button>`;
@@ -1209,8 +1265,9 @@ function showScanPanel(r) {
     };
     $$('.ac', panel).forEach(el => el.onclick = () => {
       const i = +el.dataset.i, q = qs[i];
+      if (q.type === 'open') return openScoreModal(q, i, ans[i], v => { ans[i] = v; render(); });
       if (q.type === 'mc') {
-        const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${LETTERS[k]}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div><p class="mut small">Зөв хариулт: <b>${esc(q.answer)}</b></p>`);
+        const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${optL(q, k)}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div><p class="mut small">Зөв хариулт: <b>${esc(q.answer)}</b></p>`);
         m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; m.close(); render(); } };
       } else {
         const bs = (r.boxes || []).filter(b => b.q === i);
@@ -1224,12 +1281,14 @@ function showScanPanel(r) {
 
 /* ============================================================ АНАЛИЗ */
 Pages.analysis = v => {
-  const st = App.state.ana = Object.assign({ exam: (DB.data.exams.find(e => DB.data.results.some(r => r.examId === e.id)) || DB.data.exams[0] || {}).id, cls: '', variant: 0, sort: 'p' }, App.state.ana || {});
+  if (App.state.ana && !App.exams().some(x => x.id === App.state.ana.exam)) App.state.ana.exam = null;
+  if (App.state.ana && !App.state.ana.exam) delete App.state.ana.exam;
+  const st = App.state.ana = Object.assign({ exam: (App.exams().find(e => DB.data.results.some(r => r.examId === e.id)) || App.exams()[0] || {}).id, cls: '', variant: 0, sort: 'p' }, App.state.ana || {});
   const e = DB.exam(st.exam);
   if (!e) { v.innerHTML = '<div class="card empty">Шалгалт алга</div>'; return; }
   const allRows = ANA.rows(e);
   // ангийн түвшин: 10, 11, 12 эсвэл «Бусад»
-  const gkey = c => { const n = parseInt(c, 10); return [10, 11, 12].includes(n) ? String(n) : 'other'; };
+  const gkey = c => { const n = parseInt(c, 10); return n ? String(n) : 'other'; };
   const gname = k => k === 'other' ? 'Бусад' : k + '-р анги';
   const gkeys = [...new Set(allRows.map(x => gkey(x.cls)))].sort((a, b) => a === 'other' ? 1 : b === 'other' ? -1 : a - b);
   if (st.grade && !gkeys.includes(st.grade)) st.grade = '';
@@ -1240,6 +1299,7 @@ Pages.analysis = v => {
   if (st.cls && !classes.includes(st.cls)) st.cls = '';
   const rows = all.filter(x => !st.cls || x.cls === st.cls);
   const S = ANA.summary(rows);
+  const pendN = rows.filter(x => x.g.details.some(d => d.pending)).length;
   const filterTitle = [st.grade ? gname(st.grade) : '', st.cls ? st.cls + ' анги' : '', st.onlySel ? `сонгосон ${rows.length} сурагч` : ''].filter(Boolean).join(' · ') || 'Бүх сурагч';
   v.innerHTML = pageHead('Анализ', 'Анги, хувилбар, даалгавар, сэдэв бүрийн гүйцэтгэл. Excel тайлан татаж эсвэл хэвлэж болно.') + `
   <div class="card no-print"><div class="row">
@@ -1253,6 +1313,7 @@ Pages.analysis = v => {
     </div></div>
   ${!rows.length ? '<div class="card empty">Энэ шалгалтад үр дүн алга. "Уншуулах" хэсгээс хариултын хуудсуудыг уншуулна уу.</div>' : `
   <h2>${esc(e.name)} — ${esc(filterTitle)}</h2>
+  ${pendN ? `<div class="note" style="margin-bottom:12px">✍ ${pendN} сурагчийн задгай даалгаврын оноо хараахан оруулаагүй тул тэр хэсгийг 0 гэж тооцож байна. <a href="#" id="anPend">Задгай оноо оруулах →</a></div>` : ''}
   <div class="grid-stats">
     <div class="stat"><b>${S.n}</b><span>Шалгалт өгсөн</span></div>
     <div class="stat"><b>${fmtNum(S.mean)}</b><span>Дундаж оноо (${fmtNum(S.maxPts)}-аас)</span></div>
@@ -1282,6 +1343,7 @@ Pages.analysis = v => {
   <h2>Сэдвээр</h2><div class="tbl-wrap" id="topicTbl"></div>
   <h2>Сурагчид</h2><div class="tbl-wrap" id="stTbl"></div>`}`;
 
+  if ($('#anPend')) $('#anPend').onclick = ev => { ev.preventDefault(); App.state.res = Object.assign(App.state.res || {}, { exam: e.id, tab: 'open', cls: st.cls || '' }); App.go('results'); };
   $('#anE').onchange = ev => { st.exam = ev.target.value; st.cls = ''; st.variant = 0; App.refresh(); };
   $('#anC').onchange = ev => { st.cls = ev.target.value; App.refresh(); };
   $('#anG').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; st.grade = b.dataset.g; st.cls = ''; App.refresh(); };
@@ -1294,11 +1356,11 @@ Pages.analysis = v => {
   const items = () => {
     const its = ANA.items(e, rows, st.variant);
     const showOpts = !!st.variant;
-    $('#itemTbl').innerHTML = `<table class="t"><tr><th>№</th><th>Сэдэв</th><th>Төрөл</th><th class="c">Хариулт</th><th>Гүйцэтгэл (P)</th><th class="c">Ялгах (D)</th>${showOpts ? '<th class="c">A</th><th class="c">B</th><th class="c">C</th><th class="c">D</th><th class="c">E</th>' : ''}<th class="c">Хоосон</th>${showOpts ? '<th class="c">Давхар</th>' : ''}<th></th></tr>
+    $('#itemTbl').innerHTML = `<table class="t"><tr><th>№</th><th>Сэдэв</th><th>Төрөл</th><th class="c">Хариулт</th><th>Гүйцэтгэл (P)</th><th class="c">Ялгах (D)</th>${showOpts ? [0, 1, 2, 3, 4].map(k => `<th class="c">${optL(DB.variantQuestions(e, 0).find(q => q.type === 'mc'), k)}</th>`).join('') : ''}<th class="c">Хоосон</th>${showOpts ? '<th class="c">Давхар</th>' : ''}<th></th></tr>
       ${its.map(it => { if (!it.q) return ''; const [pl, pc] = ANA.pLabel(it.P), [dl, dc] = ANA.dLabel(it.D);
-        const keyAns = st.variant ? (it.q.type === 'mc' ? it.q.answer : it.q.answer) : '—';
+        const keyAns = st.variant ? keyShow(it.q) : '—';
         const groupInfo = it.q.type === 'fill' && it.groupOk.length ? `<div class="mut small">${it.groupOk.map((x, gi) => `${gi + 1}-р нүд: ${fmtNum(pct(x, it.n))}%`).join(', ')}</div>` : '';
-        return `<tr><td><b>${it.pos + 1}</b></td><td class="small">${esc([...it.topics].join(', '))}</td><td><span class="badge ${it.q.type}">${it.q.type === 'mc' ? 'Сонгох' : 'Нөхөх'}</span></td>
+        return `<tr><td><b>${it.pos + 1}</b></td><td class="small">${esc([...it.topics].join(', '))}</td><td><span class="badge ${it.q.type}">${TYPE_NAME[it.q.type] || it.q.type}</span></td>
         <td class="c code">${esc(keyAns)}</td>
         <td><div class="row" style="gap:6px;flex-wrap:nowrap"><div class="bar ${it.P >= 80 ? 'g' : it.P >= 40 ? 'y' : 'r'}" style="width:90px"><i style="width:${it.P}%"></i></div><b>${fmtNum(it.P)}%</b> <span class="badge ${pc}">${pl}</span></div>${groupInfo}</td>
         <td class="c">${it.D == null ? '–' : fmtNum(it.D, 2)} <span class="badge ${dc}">${dl}</span></td>

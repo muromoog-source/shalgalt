@@ -278,3 +278,8 @@ body.scanning { overflow: hidden; }
 .prog { display: grid; grid-template-columns: 70px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; margin: 3px 0; }
 .res-filters { display: grid; grid-template-columns: 2fr 1fr 1.4fr auto; gap: 8px; }
 @media (max-width: 760px) { .res-filters { grid-template-columns: 1fr 1fr; } }
+
+.subj-sel { padding: 6px 8px; border-radius: 20px; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: var(--pri-soft); color: var(--pri); max-width: 150px; }
+.badge.open { background: #f3e8ff; color: #6b21a8; }
+.open-grid input.os { width: 58px; padding: 5px 6px; text-align: center; font-size: 15px; }
+@media (max-width: 760px) { .subj-sel { max-width: 110px; font-size: 12px; } }
