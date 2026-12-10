@@ -112,8 +112,8 @@ const OMR = {
       if (Math.abs(asp - ASP) > 0.22 || opp > 0.8) continue;
       // тэмдгийн хэмжээ ба хуудасны хэмжээний харьцаа
       const markPx = Math.sqrt(ns.reduce((x, y) => x + y, 0) / 4);
-      const expect = Math.max(A, B) / ((SHEET.M[3][1] - SHEET.M[0][1]) / SHEET.MARK);
-      const sizeErr = Math.abs(Math.log(markPx / expect));
+      // бүтэн (урт тал 188 мм) эсвэл хагас (урт тал 126 мм) хуудас
+      const sizeErr = Math.min(...[188, 126].map(L => Math.abs(Math.log(markPx / (Math.max(A, B) / (L / SHEET.MARK))))));
       if (sizeErr > 0.7) continue;
       const quadArea = A * B;
       const score = Math.abs(asp - ASP) * 3 + opp * 0.6 + Math.log(ar) * 0.3 + sizeErr - Math.log(quadArea / (this._W * this._H)) * 0.6;
@@ -190,21 +190,24 @@ const OMR = {
     const quads = this.pickQuad(comps);
     if (!quads.length) return { ok: false, error: 'Хуудасны булангууд тодорхойлогдсонгүй', G, comps };
     const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-    const orient = quad => {
+    // half=false: TL→TR богино тал (босоо A5); half=true: TL→TR урт тал (хагас хуудас хэвтээ)
+    const orient = (quad, half) => {
       let pts = quad.pts.slice(), start = 0, bestS = Infinity;
       pts.forEach((p, i) => { if (p.x + p.y < bestS) { bestS = p.x + p.y; start = i; } });
       pts = [...pts.slice(start), ...pts.slice(0, start)];
-      if (dist(pts[0], pts[1]) > dist(pts[1], pts[2])) pts = [...pts.slice(1), pts[0]];
+      if ((dist(pts[0], pts[1]) > dist(pts[1], pts[2])) !== !!half) pts = [...pts.slice(1), pts[0]];
       return [pts, [...pts.slice(2), ...pts.slice(0, 2)]];
     };
+    const GEOMS = [false, true];
     // Эхлээд хамгийн сайн хослол; QR олдохгүй бол бүтэн зургаас QR хайна; дараа нь бусад хослолыг
     // (A4 дээр 2 хуудас зэрэг харагдах үед) QR-ээр шалгана
     let H = null, qr = null, corners = null, quad = quads[0];
     const tryQuad = qd => {
-      for (const t of orient(qd)) {
-        const h = this.homography(SHEET.M, t.map(p => [p.x, p.y]));
+      for (const half of GEOMS) for (const t of orient(qd, half)) {
+        const h = this.homography(sheetGeom(half).M, t.map(p => [p.x, p.y]));
         const d = this.readQrRect(G, h);
-        if (d && parseQr(d)) { H = h; qr = parseQr(d); corners = t; quad = qd; return true; }
+        const q = d && parseQr(d);
+        if (q && !!q.half === half) { H = h; qr = q; corners = t; quad = qd; return true; }
       }
       return false;
     };
@@ -217,8 +220,9 @@ const OMR = {
         const qc = [(r.location.topLeftCorner.x + r.location.bottomRightCorner.x) / 2, (r.location.topLeftCorner.y + r.location.bottomRightCorner.y) / 2];
         // QR-ийн байрлалд тохирох хослолыг сонгох
         let bd = Infinity;
-        for (const qd of quads) for (const t of orient(qd)) {
-          const h = this.homography(SHEET.M, t.map(p => [p.x, p.y]));
+        const half = !!parseQr(r.data).half, GM = sheetGeom(half).M;
+        for (const qd of quads) for (const t of orient(qd, half)) {
+          const h = this.homography(GM, t.map(p => [p.x, p.y]));
           const e = h(SHEET.QR.x + SHEET.QR.s / 2, SHEET.QR.y + SHEET.QR.s / 2);
           const dd = Math.hypot(e[0] - qc[0], e[1] - qc[1]) + qd.score * 20;
           if (dd < bd) { bd = dd; H = h; corners = t; quad = qd; }
@@ -251,8 +255,9 @@ const OMR = {
     let variant = qr.variant || 0;
     if (!common && !variant) return { ok: false, error: 'QR-д хувилбар алга', G, qr };
     const shape = common ? structQuestions(struct) : DB.variantQuestions(exam, variant - 1);
-    const L = sheetLayout(common ? null : shape, exam, qr.mode, common);
-    const pxmm = quad.B / (SHEET.M[3][1] - SHEET.M[0][1]);
+    const half = !!qr.half;
+    const L = sheetLayout(common ? null : shape, exam, qr.mode, common, half);
+    const pxmm = half ? Math.max(quad.A, quad.B) / (SHEET.HALF.M[1][0] - SHEET.HALF.M[0][0]) : quad.B / (SHEET.M[3][1] - SHEET.M[0][1]);
     const winR = Math.max(4, Math.round(pxmm * 5));
     // QR-гүй үед хуудасны чиг тодорхойгүй: 2 чигээс тэмдгүүдийн будалт илүү «хариулт шиг» байгааг сонгоно
     if (manual && ctx.alt) {

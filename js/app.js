@@ -782,7 +782,7 @@ const PRINT_MODES = [
 
 Pages.print = v => {
   if (App.state.print && !App.exams().some(x => x.id === App.state.print.exam)) App.state.print.exam = (App.exams()[0] || {}).id;
-  const st = App.state.print = Object.assign({ exam: App.exams()[0] && App.exams()[0].id, mode: 'blank', cls: DB.classes()[0] || '', vars: null, assign: 'cycle', copies: 10, withSheet: true, names: DB.data.settings.printNames, paper: 'a4x2' }, App.state.print || {});
+  const st = App.state.print = Object.assign({ exam: App.exams()[0] && App.exams()[0].id, mode: 'blank', cls: DB.classes()[0] || '', vars: null, assign: 'cycle', copies: 10, withSheet: true, names: DB.data.settings.printNames, paper: 'a4x2', half: true }, App.state.print || {});
   const e = DB.exam(st.exam);
   if (e && (!st.vars || st.vars.length !== e.variants.length)) st.vars = e.variants.map(() => true);
   const qs0 = e ? DB.variantQuestions(e, 0) : [];
@@ -811,13 +811,15 @@ Pages.print = v => {
     const clsSel = `<label class="f">Анги<select id="prC">${App.classOptions(st.cls, '— анги сонгох —')}</select></label>`;
     let h = '';
     if (st.mode === 'blank') h = (ex && examStructure(ex) ? `<div class="note info">Бүх хувилбарт <b>нэг ижил</b> хуудас. Сурагч хувилбарынхаа дугаарыг (А=1, Б=2, В=3, Г=4) хуудсан дээр будна.</div>
-      <label class="f">Хэдэн хуудас<input type="number" id="prCp" min="1" value="${st.copies}" style="width:90px"></label>`
+      <label class="f">Хэдэн хуудас<input type="number" id="prCp" min="1" value="${st.copies}" style="width:90px"></label>
+      ${ex && halfFits(ex) ? `<label class="pill big"><input type="checkbox" id="prHf" ${st.half ? 'checked' : ''}> Хагас хуудас (A5-д 2, A4-т 4)</label>` : ''}`
       : varChecks + `<label class="f">Хувилбар бүрээс хэдэн хуудас<input type="number" id="prCp" min="1" value="${st.copies}" style="width:90px"></label>`);
     if (st.mode === 'variant') h = varChecks + `<label class="pill big"><input type="checkbox" id="prWs" ${st.withSheet ? 'checked' : ''}> Материалын ард хариултын хуудас</label>
       <label class="f">Хувилбар бүрийг (хариултын хуудастай нь) хамгийн ихдээ хэдэн нүүрт багтаах<input type="number" id="prMax" min="1" max="20" value="${st.maxPages || ''}" placeholder="жишээ: 4" style="width:110px"></label>`;
     if (st.mode === 'class' || st.mode === 'sheets') h = clsSel + `<label class="f">Хувилбар хуваарилах<select id="prA"><option value="cycle">Ээлжлэн (1, 2, 3, 4, 1, …)</option>
       ${ex ? ex.variants.map((_, i) => `<option value="${i}">Бүгдэд хувилбар ${i + 1}</option>`).join('') : ''}</select></label>
       <label class="pill big"><input type="checkbox" id="prNm" ${st.names ? 'checked' : ''}> Нэр хэвлэх</label>
+      ${st.mode === 'sheets' ? `${ex && halfFits(ex) ? `<label class="pill big"><input type="checkbox" id="prHf" ${st.half ? 'checked' : ''}> Хагас хуудас (A5-д 2, A4-т 4)</label>` : ''}` : ''}
       ${ex && examStructure(ex) ? `<label class="pill big"><input type="checkbox" id="prHv" ${st.handVar ? 'checked' : ''}> Хувилбарыг сурагч гараар будна</label>
       <div class="note info">Чагталбал хариултын хуудсанд хувилбарын дугуй <b>будагдаагүй</b> гарна. Сурагч хувилбарынхаа дугаарыг өөрөө будна; камер будсан дугуйгаас уншина. Кодыг урьдчилж хэвлэсэн хэвээр.</div>`
       : ex ? `<div class="note">Энэ шалгалтын хувилбарууд өөр бүтэцтэй тул хариултын хуудас хувилбар бүрт тусдаа хэвлэгдэнэ — хувилбарыг гараар будах боломжгүй.</div>` : ''}`;
@@ -839,6 +841,7 @@ Pages.print = v => {
     if (t.id === 'prA') st.assign = t.value;
     if (t.id === 'prNm') st.names = t.checked;
     if (t.id === 'prHv') st.handVar = t.checked;
+    if (t.id === 'prHf') st.half = t.checked;
     if (t.id === 'prC') st.cls = t.value;
   });
   $('#prPrev').onclick = () => buildPrint(st);
@@ -857,7 +860,7 @@ async function buildPrint(st) {
   let pages = 0;
   if (st.mode === 'blank') {
     if (!vlist.length) { toast('Хувилбар сонгоно уу', 'warn'); return false; }
-    if (examStructure(e)) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, null, null)); pages++; }
+    if (examStructure(e)) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, null, null, { half: st.half })); pages++; }
     else for (const vi of vlist) for (let k = 0; k < st.copies; k++) { root.insertAdjacentHTML('beforeend', renderSheet(e, vi, null)); pages++; }
   } else if (st.mode === 'variant') {
     for (const vi of vlist) {
@@ -873,7 +876,7 @@ async function buildPrint(st) {
     studs.forEach((s, i) => {
       const vi = st.assign === 'cycle' ? i % e.variants.length : +st.assign;
       if (st.mode === 'class') pages += appendMaterial(root, e, vi, s);
-      root.insertAdjacentHTML('beforeend', renderSheet(e, vi, s, { printName: st.names, handVar: st.handVar })); pages++;
+      root.insertAdjacentHTML('beforeend', renderSheet(e, vi, s, { printName: st.names, handVar: st.handVar, half: st.half && st.mode === 'sheets' })); pages++;
     });
   } else if (st.mode === 'key') {
     for (const vi of vlist) {
@@ -917,6 +920,19 @@ async function buildPrint(st) {
   await Promise.all(imgs.map(i => (i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; })).then(() => i.decode ? i.decode().catch(() => {}) : 0)));
   const bad = imgs.filter(i => !i.naturalWidth);
   if (bad.length) toast(`${bad.length} зураг ачаалагдсангүй: ${esc(bad[0].getAttribute('src').slice(0, 60))}`, 'err', 6000);
+  // Хагас хуудсуудыг 2-оор нь нэг A5 нүүрт (дээр-доор) нийлүүлнэ
+  if (root.querySelector(':scope > .page.sheet.half')) {
+    const all = [...root.children];
+    root.textContent = '';
+    for (let i = 0; i < all.length; i++) {
+      if (!all[i].matches('.page.sheet.half')) { root.appendChild(all[i]); continue; }
+      const w = document.createElement('div');
+      w.className = 'page halfpair';
+      w.appendChild(all[i]);
+      if (all[i + 1] && all[i + 1].matches('.page.sheet.half')) { w.appendChild(all[i + 1]); i++; pages--; }
+      root.appendChild(w);
+    }
+  }
   if (st.paper === 'a4x2') {   // 2 A5-ийг нэг A4 (хэвтээ) дээр
     const all = [...root.children];
     root.textContent = '';

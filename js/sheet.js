@@ -15,6 +15,9 @@ const SHEET = {
   VAR: { x: 19.6, y: 32.6, pitch: 4.9, r: 1.8 },               // SG2: хувилбар будах дугуй
   WRITE: { headH: 4.2, rowH: 10.6, x0: 6, bw: 6.4, bh: 7.8, pitch: 7.1, gap: 1.6 }
 };
+/* Хагас хуудас (148×105 мм): цөөн асуулттай шалгалтад — A5-д 2, A4-т 4 багтана. Толгой хэсэг ижил, доод тэмдгүүд дээш. */
+SHEET.HALF = { H: 105, M: [[11, 11], [137, 11], [137, 94], [11, 94]], COL_Y1: 89, FOOT: 98.5 };
+const sheetGeom = half => half ? Object.assign({}, SHEET, SHEET.HALF) : SHEET;
 const VAR_LET = ['А', 'Б', 'В', 'Г'];
 const isWriteMode = exam => !!exam && exam.fillMode === 'write';
 
@@ -46,8 +49,8 @@ function structQuestions(st) {
     : { type: 'fill', answer: s.groups.map(l => '0'.repeat(l)).join(',') });
 }
 
-function sheetLayout(questions, exam, mode, common) {
-  const S = SHEET, write = mode ? mode === 'w' : isWriteMode(exam);
+function sheetLayout(questions, exam, mode, common, half) {
+  const S = sheetGeom(half), write = mode ? mode === 'w' : isWriteMode(exam);
   if (common) questions = structQuestions(examStructure(exam));
   const boxes = [];    // гараар бичих нүд {q, letter, group, x, y, w, h}
   const bubbles = [];  // {q, kind:'mc'|'fill'|'var', opt|letter,digit, group, x,y,r}
@@ -138,29 +141,30 @@ function qrSvg(text, sizeMm) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" style="width:${sizeMm}mm;height:${sizeMm}mm"><path d="${path}" fill="#000"/></svg>`;
 }
 
-function qrText(examId, variant, code, mode, common) { return `${common ? 'SG2' : 'SG1'}|${examId}|${variant}|${code || ''}|${mode || 'b'}`; }
+function qrText(examId, variant, code, mode, common, half) { return `${common ? 'SG2' : 'SG1'}|${examId}|${variant}|${code || ''}|${mode || 'b'}${half ? '|h' : ''}`; }
 function parseQr(t) {
   const p = String(t || '').split('|');
   if (!/^SG[12]$/.test(p[0]) || p.length < 4) return null;
-  return { examId: p[1], variant: +p[2] || 0, code: p[3] || '', mode: p[4] === 'w' ? 'w' : p[4] === 'b' ? 'b' : null, common: p[0] === 'SG2' };
+  return { examId: p[1], variant: +p[2] || 0, code: p[3] || '', mode: p[4] === 'w' ? 'w' : p[4] === 'b' ? 'b' : null, common: p[0] === 'SG2', half: p[5] === 'h' };
 }
 
 /* Хариултын хуудасны HTML (нэг A5 хуудас).
    vi = null: хувилбар тодорхойгүй (сурагч өөрөө будна). opts.legacy: хуучин тусдаа загвар. */
 function renderSheet(exam, vi, student, opts = {}) {
-  const S = SHEET;
   const common = !opts.legacy && !!examStructure(exam);
+  const half = !!opts.half && common && halfFits(exam);
+  const S = sheetGeom(half);
   const known = vi != null && vi >= 0;
   const qs = known ? DB.variantQuestions(exam, vi) : null;
-  const L = sheetLayout(common ? null : qs, exam, null, common);
+  const L = sheetLayout(common ? null : qs, exam, null, common, half);
   const mm = v => v.toFixed(2) + 'mm';
-  let h = `<div class="page sheet">`;
+  let h = `<div class="page sheet${half ? ' half' : ''}">`;
   for (const [cx, cy] of S.M) h += `<div class="mark" style="left:${mm(cx - S.MARK / 2)};top:${mm(cy - S.MARK / 2)};width:${mm(S.MARK)};height:${mm(S.MARK)}"></div>`;
   // нийтлэг хуудсанд хувилбарыг QR-д зөвхөн сурагч тодорхой (ангиар хэвлэсэн) үед бичнэ
   // handVar: хувилбарыг урьдчилан будахгүй, QR-д бичихгүй — сурагч өөрөө будна (зөвхөн нийтлэг хуудсанд)
   const hand = common && opts.handVar && !opts.key;
   const qrVar = common ? (student && known && !hand ? vi + 1 : 0) : vi + 1;
-  h += `<div class="qr" style="left:${mm(S.QR.x)};top:${mm(S.QR.y)}">${qrSvg(qrText(exam.id, qrVar, student && student.code, isWriteMode(exam) ? 'w' : 'b', common), S.QR.s)}</div>`;
+  h += `<div class="qr" style="left:${mm(S.QR.x)};top:${mm(S.QR.y)}">${qrSvg(qrText(exam.id, qrVar, student && student.code, isWriteMode(exam) ? 'w' : 'b', common, half), S.QR.s)}</div>`;
   const sch = DB.data.settings.school;
   h += `<div class="sh-head" style="left:18mm;top:13.5mm;width:84mm;max-height:13mm;overflow:hidden">
     <div class="sh-title">ХАРИУЛТЫН ХУУДАС</div>
@@ -205,9 +209,16 @@ function renderSheet(exam, vi, student, opts = {}) {
   }
   for (const b of L.boxes) h += `<div class="wbox" style="left:${mm(b.x)};top:${mm(b.y)};width:${mm(b.w)};height:${mm(b.h)};line-height:${mm(b.h)}">${opts.key && qs ? keyDigit(qs[b.q], b) : ''}</div>`;
   const nQ = (common ? examStructure(exam) : qs).length;
-  h += `<div class="sh-foot" style="left:18mm;top:203mm;width:112mm">${esc(exam.id)} · ${common ? (known && (student || opts.key) ? 'хувилбар ' + (vi + 1) + ' · ' : 'бүх хувилбарт · ') : 'хувилбар ' + (vi + 1) + ' · '}${nQ} даалгавар${L.overflow ? ' · <b style="color:red">БАГТААГҮЙ!</b>' : ''}</div>`;
+  h += `<div class="sh-foot" style="left:18mm;top:${half ? S.FOOT : 203}mm;width:112mm">${esc(exam.id)} · ${common ? (known && (student || opts.key) ? 'хувилбар ' + (vi + 1) + ' · ' : 'бүх хувилбарт · ') : 'хувилбар ' + (vi + 1) + ' · '}${nQ} даалгавар${L.overflow ? ' · <b style="color:red">БАГТААГҮЙ!</b>' : ''}</div>`;
   h += `</div>`;
   return h;
+}
+
+/* Нийтлэг хуудас хагас хэмжээнд (148×105) багтах эсэх — даалгаврын хэмжээг багасгахгүйгээр */
+function halfFits(exam) {
+  if (!examStructure(exam)) return false;
+  const L = sheetLayout(null, exam, null, true, true);
+  return !L.overflow && L.scale >= 1;
 }
 
 /* Түлхүүрт нүдэнд бичих цифр: хэсэг (group) доторх байрлалаар — зүүнээс эхэлнэ */

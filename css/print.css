@@ -24,6 +24,10 @@
 .page .blank { border-color: #000; }
 /* --- Хариултын хуудас --- */
 .page.sheet { font-family: Arial, Helvetica, sans-serif; }
+.page.sheet.half { height: 105mm; }
+.page.halfpair { display: block; }
+.page.halfpair > .page.sheet.half { position: relative; width: 148mm; box-shadow: none; margin: 0; }
+.page.halfpair > .page.sheet.half + .page.sheet.half::before { content: ""; position: absolute; top: 0; left: 4mm; right: 4mm; border-top: .2mm dashed #aaa; }
 .page.sheet > div { position: absolute; }
 .mark { background: #000; }
 .qr svg { display: block; }
