@@ -35,6 +35,7 @@
 .sh-info b.big { display: block; font-size: 13pt; text-align: center; line-height: 1.1; }
 .sh-info b.code { font-family: "Courier New", monospace; letter-spacing: .5mm; }
 .sh-name { font-size: 8pt; margin-top: 1.2mm; }
+.sh-hand { position: absolute; font-size: 7pt; text-align: right; white-space: nowrap; }
 .sh-instr { font-size: 6.4pt; line-height: 1.35; color: #222; }
 .bub-ex { display: inline-block; width: 2.4mm; height: 2.4mm; border: .25mm solid #555; border-radius: 50%; vertical-align: middle; margin: 0 .5mm; }
 .bub-ex.filled { background: #000; border-color: #000; }

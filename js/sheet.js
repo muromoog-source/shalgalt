@@ -157,7 +157,9 @@ function renderSheet(exam, vi, student, opts = {}) {
   let h = `<div class="page sheet">`;
   for (const [cx, cy] of S.M) h += `<div class="mark" style="left:${mm(cx - S.MARK / 2)};top:${mm(cy - S.MARK / 2)};width:${mm(S.MARK)};height:${mm(S.MARK)}"></div>`;
   // нийтлэг хуудсанд хувилбарыг QR-д зөвхөн сурагч тодорхой (ангиар хэвлэсэн) үед бичнэ
-  const qrVar = common ? (student && known ? vi + 1 : 0) : vi + 1;
+  // handVar: хувилбарыг урьдчилан будахгүй, QR-д бичихгүй — сурагч өөрөө будна (зөвхөн нийтлэг хуудсанд)
+  const hand = common && opts.handVar && !opts.key;
+  const qrVar = common ? (student && known && !hand ? vi + 1 : 0) : vi + 1;
   h += `<div class="qr" style="left:${mm(S.QR.x)};top:${mm(S.QR.y)}">${qrSvg(qrText(exam.id, qrVar, student && student.code, isWriteMode(exam) ? 'w' : 'b', common), S.QR.s)}</div>`;
   const sch = DB.data.settings.school;
   h += `<div class="sh-head" style="left:18mm;top:13.5mm;width:84mm;max-height:13mm;overflow:hidden">
@@ -168,7 +170,7 @@ function renderSheet(exam, vi, student, opts = {}) {
   if (common) {
     h += `<div class="sh-cell" style="left:16mm;top:27mm;width:22mm;height:10.5mm"><span class="sh-vl">Хувилбар</span></div>`;
     L.varBubbles.forEach(b => {
-      const on = (opts.key && known && b.opt === vi) || (student && known && b.opt === vi);
+      const on = !hand && ((opts.key && known && b.opt === vi) || (student && known && b.opt === vi));
       h += `<div class="bub var${on ? ' key' : ''}" style="left:${mm(b.x - b.r)};top:${mm(b.y - b.r)};width:${mm(2 * b.r)};height:${mm(2 * b.r)}">${b.label}</div>`;
       h += `<div class="sh-vlet" style="left:${mm(b.x - 1.5)};top:${mm(b.y + b.r + 0.2)}">${VAR_LET[b.opt] || ''}</div>`;
     });
@@ -179,6 +181,7 @@ function renderSheet(exam, vi, student, opts = {}) {
   L.codeBoxes.forEach((b, i) => { h += `<div class="wbox code" style="left:${mm(b.x)};top:${mm(b.y)};width:${mm(b.w)};height:${mm(b.h)}">${cd ? cd[i] : ''}</div>`; });
   h += `<div class="sh-cell" style="left:${common ? 72 : 69}mm;top:27mm;width:${common ? 29 : 31}mm;height:10.5mm">Анги<b>${student ? esc(student.cls) : ''}</b></div>`;
   h += `<div class="sh-name" style="left:18mm;top:38.6mm;width:84mm">${opts.printName && student ? esc(student.last + ' ' + student.first) : ''}</div>`;
+  if (hand && known) h += `<div class="sh-hand" style="left:72mm;top:38.6mm;width:30mm">Хувилбар <b>${vi + 1} (${VAR_LET[vi] || ''})</b>-г будна</div>`;
   h += `<div class="sh-instr" style="left:14mm;top:42.5mm;width:120mm">${common ? '<b>Хувилбарынхаа дугаарыг будна</b> (А=1, Б=2, В=3, Г=4). ' : ''}Хар/хөх үзгээр дугуйг <b>бүрэн</b> будна:
     <span class="bub-ex filled"></span> зөв, <span class="bub-ex"></span><span class="bub-ex half"></span> буруу.
     ${(() => { const q0 = DB.variantQuestions(exam, 0), op = q0.map((q, i) => q.type === 'open' ? i + 1 : 0).filter(Boolean);

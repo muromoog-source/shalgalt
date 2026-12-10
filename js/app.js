@@ -817,7 +817,10 @@ Pages.print = v => {
       <label class="f">Хувилбар бүрийг (хариултын хуудастай нь) хамгийн ихдээ хэдэн нүүрт багтаах<input type="number" id="prMax" min="1" max="20" value="${st.maxPages || ''}" placeholder="жишээ: 4" style="width:110px"></label>`;
     if (st.mode === 'class' || st.mode === 'sheets') h = clsSel + `<label class="f">Хувилбар хуваарилах<select id="prA"><option value="cycle">Ээлжлэн (1, 2, 3, 4, 1, …)</option>
       ${ex ? ex.variants.map((_, i) => `<option value="${i}">Бүгдэд хувилбар ${i + 1}</option>`).join('') : ''}</select></label>
-      <label class="pill big"><input type="checkbox" id="prNm" ${st.names ? 'checked' : ''}> Нэр хэвлэх</label>`;
+      <label class="pill big"><input type="checkbox" id="prNm" ${st.names ? 'checked' : ''}> Нэр хэвлэх</label>
+      ${ex && examStructure(ex) ? `<label class="pill big"><input type="checkbox" id="prHv" ${st.handVar ? 'checked' : ''}> Хувилбарыг сурагч гараар будна</label>
+      <div class="note info">Чагталбал хариултын хуудсанд хувилбарын дугуй <b>будагдаагүй</b> гарна. Сурагч хувилбарынхаа дугаарыг өөрөө будна; камер будсан дугуйгаас уншина. Кодыг урьдчилж хэвлэсэн хэвээр.</div>`
+      : ex ? `<div class="note">Энэ шалгалтын хувилбарууд өөр бүтэцтэй тул хариултын хуудас хувилбар бүрт тусдаа хэвлэгдэнэ — хувилбарыг гараар будах боломжгүй.</div>` : ''}`;
     if (st.mode === 'key') h = varChecks;
     if (st.mode === 'codes') h = clsSel;
     $('#prOpts').innerHTML = h;
@@ -835,6 +838,7 @@ Pages.print = v => {
     if (t.id === 'prMax') st.maxPages = Math.max(0, +t.value || 0);
     if (t.id === 'prA') st.assign = t.value;
     if (t.id === 'prNm') st.names = t.checked;
+    if (t.id === 'prHv') st.handVar = t.checked;
     if (t.id === 'prC') st.cls = t.value;
   });
   $('#prPrev').onclick = () => buildPrint(st);
@@ -869,7 +873,7 @@ async function buildPrint(st) {
     studs.forEach((s, i) => {
       const vi = st.assign === 'cycle' ? i % e.variants.length : +st.assign;
       if (st.mode === 'class') pages += appendMaterial(root, e, vi, s);
-      root.insertAdjacentHTML('beforeend', renderSheet(e, vi, s, { printName: st.names })); pages++;
+      root.insertAdjacentHTML('beforeend', renderSheet(e, vi, s, { printName: st.names, handVar: st.handVar })); pages++;
     });
   } else if (st.mode === 'key') {
     for (const vi of vlist) {
