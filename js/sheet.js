@@ -226,7 +226,7 @@ function questionHtml(q, n) {
     const maxLen = Math.max(...plain.map(s => s.length));
     const cls = maxLen <= 9 ? 'row5' : maxLen <= 22 ? 'row2' : 'row1';
     body += `<div class="q-opts ${cls}">` + opts.map((o, k) => `<div><b>${optL(q, k)}${q.cyr ? ')' : '.'}</b> ${o}</div>`).join('') + `</div>`;
-  } else if (q.type === 'open') {
+  } else if (q.type === 'open' && !q.noLines) {   // noLines: хариултыг хүснэгт/зураг дээр бичнэ
     body += '<div class="q-lines">' + '<div class="q-line"></div>'.repeat(Math.max(1, Math.min(8, q.lines || Math.ceil(+q.points) + 1))) + '</div>';
   }
   const pts = q.type !== 'mc' ? `<span class="q-pts">(${fmtNum(+q.points)} оноо)</span>` : '';
