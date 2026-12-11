@@ -110,7 +110,7 @@ const REPORT = {
   show(e, rows, title) {
     if (!rows.length) return toast('Үр дүн алга', 'warn');
     const R = this.data(e, rows, title); R.teacher = this.teacher(); const html = this.pageHtml(R);
-    const m = modal(`<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Шалгалтын дүгнэлт</h2>
+    const m = modal(`<div class="row" style="justify-content:space-between;margin-bottom:10px;padding-right:34px"><h2 style="margin:0">Шалгалтын дүгнэлт</h2>
       <div class="row tight"><button class="btn pri" id="rpPrint">🖨 PDF болгох / хэвлэх</button><button class="btn" id="rpX">📤 Excel</button></div></div>
       <label class="f" style="max-width:360px;margin-bottom:8px">Дүгнэсэн (зассан) багшийн нэр<input id="rpT" value="${esc(R.teacher)}" placeholder="Жишээ: Б.Болд"></label>
       <p class="mut small" style="margin-top:0">Хэвлэх цонхонд «Destination: Save as PDF» (PDF болгож хадгалах) сонгоно. Цаас A4, Margins — None.</p>

@@ -276,7 +276,21 @@ body.scanning { overflow: hidden; }
 .menu-grid button small { font-weight: 400; color: var(--mut); font-size: 12px; }
 .menu-grid h4 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; color: var(--mut); text-transform: uppercase; letter-spacing: .5px; }
 .prog { display: grid; grid-template-columns: 70px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; margin: 3px 0; }
-.res-filters { display: grid; grid-template-columns: 2fr 1fr 1.4fr auto; gap: 8px; }
+.res-filters { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 8px; }
+.rx-tree { padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.rx-tree button { border: 0; background: none; font: inherit; cursor: pointer; text-align: left; border-radius: 8px; padding: 7px 10px; display: flex; align-items: center; gap: 6px; color: inherit; }
+.rx-tree button:hover { background: #f1f5f9; }
+.rt-all, .rt-s { font-weight: 600; width: 100%; }
+.rt-all.on, .rt-e.on { background: #e8efff !important; color: #1d4ed8; }
+.rt-s.cur { color: #1d4ed8; }
+.rt-ar { display: inline-block; transition: transform .15s; color: #889; font-size: 12px; width: 12px; }
+.rt-sub.open .rt-ar { transform: rotate(90deg); }
+.rt-n { margin-left: auto; background: #eef2f7; color: #334; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; }
+.rt-n.z { color: #aab; font-weight: 500; }
+.rt-kids { margin: 0 0 6px 22px; padding-left: 14px; border-left: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 2px; animation: rtIn .18s ease-out; }
+.rt-e { position: relative; width: 100%; }
+.rt-e::before { content: ''; position: absolute; left: -14px; top: 50%; width: 12px; border-top: 2px solid #cbd5e1; }
+@keyframes rtIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (max-width: 760px) { .res-filters { grid-template-columns: 1fr 1fr; } }
 
 .subj-sel { padding: 6px 8px; border-radius: 20px; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: var(--pri-soft); color: var(--pri); max-width: 150px; }
@@ -371,3 +385,4 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #f5f8ff; }
 
 /* Хоосон (будаагүй) даалгавар */
 .ac.bl, .ans.bl { background: #f1f5f9 !important; border: 1.5px dashed #64748b !important; color: #475569 !important; }
+.badge.blk { background: #fff7ed; color: #c2410c; border: 1px dashed #fb923c; font-weight: 700; }

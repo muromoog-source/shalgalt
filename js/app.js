@@ -129,6 +129,26 @@ function examProgress() {
 }
 
 /* ============================================================ ҮР ДҮН */
+/* Хичээл → шалгалт салаалсан сонголт */
+function resTree(st) {
+  const cnt = id => DB.data.results.filter(r => r.examId === id).length;
+  const groups = {};
+  App.exams().forEach(x => { const k = x.subject || 'Физик'; (groups[k] = groups[k] || []).push(x); });
+  const subs = Object.keys(groups).sort(byClass);
+  const cur = DB.exam(st.exam);
+  if (st.open === undefined || st.openFor !== st.exam) st.openFor = st.exam, st.open = cur ? (cur.subject || 'Физик') : (subs.length === 1 ? subs[0] : null);
+  const all = App.exams().reduce((t, x) => t + cnt(x.id), 0);
+  return `<div class="card rx-tree" id="rxTree">
+    <button class="rt-all ${st.exam ? '' : 'on'}" data-e="">📋 Бүх шалгалт <span class="rt-n">${all}</span></button>
+    ${subs.map(k => { const ex = groups[k].slice().sort((a, b) => (+a.grade || 0) - (+b.grade || 0) || collator.compare(a.name, b.name));
+      const n = ex.reduce((t, x) => t + cnt(x.id), 0), op = st.open === k, has = cur && (cur.subject || 'Физик') === k;
+      return `<div class="rt-sub ${op ? 'open' : ''}">
+        <button class="rt-s ${has ? 'cur' : ''}" data-s="${esc(k)}"><span class="rt-ar">▸</span> 📘 ${esc(k)} <span class="mut small">${ex.length} шалгалт</span> <span class="rt-n">${n}</span></button>
+        ${op ? `<div class="rt-kids">${ex.map(x => `<button class="rt-e ${x.id === st.exam ? 'on' : ''}" data-e="${esc(x.id)}">${esc(x.name)} <span class="rt-n ${cnt(x.id) ? '' : 'z'}">${cnt(x.id)}</span></button>`).join('')}</div>` : ''}
+      </div>`; }).join('')}
+  </div>`;
+}
+
 Pages.results = v => {
   const st = App.state.res = Object.assign({ exam: '', cls: '', q: '', tab: 'done', sel: new Set() }, App.state.res || {});
   const e = DB.exam(st.exam);
@@ -149,8 +169,8 @@ Pages.results = v => {
   const missing = e ? DB.data.students.filter(s => classes.includes(s.cls) && (!st.cls || s.cls === st.cls) && !done.has(s.code)).sort((a, b) => byClass(a.cls, b.cls) || byName(a, b)) : [];
   v.innerHTML = pageHead('Үр дүн', 'Уншуулсан бүх хуудас. Шүүж хайх, засах, устгах, мөн уншуулаагүй сурагчдыг харах.',
     `<button class="btn pri" onclick="App.go('scan')">📷 Уншуулах</button><button class="btn" id="rxMan">⌨ Гараар оруулах</button><button class="btn" id="rxXls">📤 Excel</button>`) + `
+  ${resTree(st)}
   <div class="card"><div class="res-filters">
-    <select id="rxE"><option value="">Бүх шалгалт</option>${App.exams().map(x => `<option value="${esc(x.id)}" ${x.id === st.exam ? 'selected' : ''}>${esc(x.name)} (${DB.data.results.filter(r => r.examId === x.id).length})</option>`).join('')}</select>
     <select id="rxC"><option value="">Бүх анги</option>${classes.map(c => `<option ${c === st.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <input type="search" id="rxQ" placeholder="Код эсвэл нэрээр хайх" value="${esc(st.q)}">
     <div class="seg" id="rxT"><button data-t="done" class="${st.tab === 'done' ? 'on' : ''}">Уншуулсан (${rs.length})</button><button data-t="miss" class="${st.tab === 'miss' ? 'on' : ''}" ${e ? '' : 'disabled title="Шалгалт сонгоно уу"'}>Дутуу${e ? ' (' + missing.length + ')' : ''}</button>${openPos.length ? `<button data-t="open" class="${st.tab === 'open' ? 'on' : ''}">✍ Задгай оноо${pendOpen ? ' (' + pendOpen + ')' : ''}</button>` : ''}</div>
@@ -186,16 +206,21 @@ Pages.results = v => {
       <div class="tbl-wrap"><table class="t"><tr><th>Анги</th><th>Код</th><th>Овог нэр</th><th></th></tr>${missing.map(s => `<tr><td>${esc(s.cls)}</td><td class="code">${esc(s.code)}</td><td>${esc(s.last)} ${esc(s.first)}</td>
       <td class="num"><button class="btn sm" data-man="${esc(s.code)}">⌨ Гараар оруулах</button></td></tr>`).join('')}</table></div>` : '<div class="card empty">✓ Бүх сурагчийн хуудас уншуулагдсан</div>';
   } else {
-    body.innerHTML = rs.length ? `<div class="tbl-wrap"><table class="t"><tr><th class="c"><input type="checkbox" id="rxAll"></th><th>Огноо</th>${st.exam ? '' : '<th>Шалгалт</th>'}<th>Анги</th><th>Код</th><th>Овог нэр</th><th class="c">Хув.</th><th class="num">Оноо</th><th class="num">%</th><th></th></tr>
+    body.innerHTML = rs.length ? `<div class="tbl-wrap"><table class="t"><tr><th class="c"><input type="checkbox" id="rxAll"></th><th>Огноо</th>${st.exam ? '' : '<th>Шалгалт</th>'}<th>Анги</th><th>Код</th><th>Овог нэр</th><th class="c">Хув.</th><th class="c" title="Будаагүй/бичээгүй даалгавар">Хоосон</th><th class="num">Оноо</th><th class="num">%</th><th></th></tr>
       ${rs.map(r => { const s = DB.studentByCode(r.code), x = DB.exam(r.examId); const g = x && r.variant ? gradeAnswers(DB.variantQuestions(x, r.variant - 1), r.answers) : { score: 0, max: 0 }; const k = r.examId + '|' + r.code;
         return `<tr class="clk" data-open="${esc(k)}" title="Дэлгэрэнгүй харах"><td class="c"><input type="checkbox" data-k="${esc(k)}" ${st.sel.has(k) ? 'checked' : ''}></td><td class="small">${fmtDate(r.scannedAt || 0)}${r.source === 'manual' ? ' <span class="badge">гараар</span>' : ''}</td>${st.exam ? '' : `<td class="small">${esc(x ? x.name : r.examId)}</td>`}
         <td>${esc(clsOf(r))}</td><td class="code">${esc(r.code)}</td><td>${s ? esc(s.last + ' ' + s.first) : '<span style="color:var(--warn)">бүртгэлгүй код</span>'}</td><td class="c">${r.variant}</td>
+        <td class="c">${(bl => bl.length ? `<span class="badge blk" title="Хоосон: ${bl.join(', ')}-р даалгавар">○ ${bl.length}</span>` : '<span class="mut small">–</span>')(x && r.variant ? blankItems(DB.variantQuestions(x, r.variant - 1), r.answers) : [])}</td>
         <td class="num">${g.details && g.details.some(d => d.pending) ? '<span class="badge mid" title="Задгай оноо оруулаагүй">✍</span> ' : ''}<b>${fmtNum(g.score)}</b>/${fmtNum(g.max)}</td><td class="num">${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</td>
         <td class="num"><button class="btn sm" data-edit="${esc(k)}">Засах</button></td></tr>`; }).join('')}</table></div>` : '<div class="card empty">Үр дүн олдсонгүй</div>';
   }
   const bar = () => { $('#rxBar').hidden = !st.sel.size; $('#rxCnt').textContent = st.sel.size + ' үр дүн сонгосон'; };
   bar();
-  $('#rxE').onchange = ev => { st.exam = ev.target.value; st.cls = ''; st.sel.clear(); if (!st.exam) st.tab = 'done'; App.refresh(); };
+  $('#rxTree').onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.s != null) { st.open = st.open === b.dataset.s ? null : b.dataset.s; App.refresh(); return; }
+    if (b.dataset.e != null) { st.exam = b.dataset.e; st.cls = ''; st.sel.clear(); if (!st.exam) { st.tab = 'done'; st.open = null; } App.refresh(); }
+  };
   $('#rxC').onchange = ev => { st.cls = ev.target.value; App.refresh(); };
   let tm; $('#rxQ').oninput = ev => { clearTimeout(tm); tm = setTimeout(() => { st.q = ev.target.value; App.refresh(); setTimeout(() => { const i = $('#rxQ'); if (i) { i.focus(); i.setSelectionRange(99, 99); } }); }, 350); };
   $('#rxT').onclick = ev => { const b = ev.target.closest('button[data-t]'); if (!b || b.disabled) return; st.tab = b.dataset.t; App.refresh(); };
@@ -203,7 +228,7 @@ Pages.results = v => {
   $('#rxXls').onclick = () => {
     if (!rs.length) return toast('Үр дүн алга', 'warn');
     XLS.writeSheets([['Үр дүн', rs.map(r => { const s = DB.studentByCode(r.code), x = DB.exam(r.examId); const g = x && r.variant ? gradeAnswers(DB.variantQuestions(x, r.variant - 1), r.answers) : { score: 0, max: 0 };
-      return { 'Огноо': fmtDate(r.scannedAt || 0), 'Шалгалт': x ? x.name : r.examId, 'Анги': clsOf(r), 'Код': r.code, 'Овог нэр': s ? s.last + ' ' + s.first : '', 'Хувилбар': r.variant, 'Оноо': g.score, 'Боломжит': g.max, '%': round1(g.max ? g.score / g.max * 100 : 0) }; })]], 'ur_dun.xlsx');
+      return { 'Огноо': fmtDate(r.scannedAt || 0), 'Шалгалт': x ? x.name : r.examId, 'Анги': clsOf(r), 'Код': r.code, 'Овог нэр': s ? s.last + ' ' + s.first : '', 'Хувилбар': r.variant, 'Хоосон': x && r.variant ? blankItems(DB.variantQuestions(x, r.variant - 1), r.answers).length : '', 'Оноо': g.score, 'Боломжит': g.max, '%': round1(g.max ? g.score / g.max * 100 : 0) }; })]], 'ur_dun.xlsx');
   };
   body.onclick = ev => {
     const t = ev.target;
