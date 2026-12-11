@@ -188,7 +188,7 @@ Pages.results = v => {
   } else {
     body.innerHTML = rs.length ? `<div class="tbl-wrap"><table class="t"><tr><th class="c"><input type="checkbox" id="rxAll"></th><th>Огноо</th>${st.exam ? '' : '<th>Шалгалт</th>'}<th>Анги</th><th>Код</th><th>Овог нэр</th><th class="c">Хув.</th><th class="num">Оноо</th><th class="num">%</th><th></th></tr>
       ${rs.map(r => { const s = DB.studentByCode(r.code), x = DB.exam(r.examId); const g = x && r.variant ? gradeAnswers(DB.variantQuestions(x, r.variant - 1), r.answers) : { score: 0, max: 0 }; const k = r.examId + '|' + r.code;
-        return `<tr><td class="c"><input type="checkbox" data-k="${esc(k)}" ${st.sel.has(k) ? 'checked' : ''}></td><td class="small">${fmtDate(r.scannedAt || 0)}${r.source === 'manual' ? ' <span class="badge">гараар</span>' : ''}</td>${st.exam ? '' : `<td class="small">${esc(x ? x.name : r.examId)}</td>`}
+        return `<tr class="clk" data-open="${esc(k)}" title="Дэлгэрэнгүй харах"><td class="c"><input type="checkbox" data-k="${esc(k)}" ${st.sel.has(k) ? 'checked' : ''}></td><td class="small">${fmtDate(r.scannedAt || 0)}${r.source === 'manual' ? ' <span class="badge">гараар</span>' : ''}</td>${st.exam ? '' : `<td class="small">${esc(x ? x.name : r.examId)}</td>`}
         <td>${esc(clsOf(r))}</td><td class="code">${esc(r.code)}</td><td>${s ? esc(s.last + ' ' + s.first) : '<span style="color:var(--warn)">бүртгэлгүй код</span>'}</td><td class="c">${r.variant}</td>
         <td class="num">${g.details && g.details.some(d => d.pending) ? '<span class="badge mid" title="Задгай оноо оруулаагүй">✍</span> ' : ''}<b>${fmtNum(g.score)}</b>/${fmtNum(g.max)}</td><td class="num">${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</td>
         <td class="num"><button class="btn sm" data-edit="${esc(k)}">Засах</button></td></tr>`; }).join('')}</table></div>` : '<div class="card empty">Үр дүн олдсонгүй</div>';
@@ -209,8 +209,11 @@ Pages.results = v => {
     const t = ev.target;
     if (t.id === 'rxAll') { rs.forEach(r => t.checked ? st.sel.add(r.examId + '|' + r.code) : st.sel.delete(r.examId + '|' + r.code)); $$('input[data-k]', body).forEach(x => x.checked = t.checked); bar(); return; }
     if (t.dataset.k) { t.checked ? st.sel.add(t.dataset.k) : st.sel.delete(t.dataset.k); bar(); return; }
-    if (t.dataset.edit) { const r = DB.data.results.find(x => x.examId + '|' + x.code === t.dataset.edit); if (r) editResult(r); }
-    if (t.dataset.man) manualEntry(st.exam, t.dataset.man);
+    if (t.dataset.edit) { const r = DB.data.results.find(x => x.examId + '|' + x.code === t.dataset.edit); if (r) editResult(r); return; }
+    if (t.dataset.man) return manualEntry(st.exam, t.dataset.man);
+    if (t.closest('input,button,a')) return;
+    const tr = t.closest('tr[data-open]');
+    if (tr) { const r = DB.data.results.find(x => x.examId + '|' + x.code === tr.dataset.open); if (r) openResult(r); }
   };
   $('#rxNone').onclick = () => { st.sel.clear(); App.refresh(); };
   $('#rxDel').onclick = () => {
@@ -1303,7 +1306,8 @@ function showScanPanel(r) {
 Pages.analysis = v => {
   if (App.state.ana && !App.exams().some(x => x.id === App.state.ana.exam)) App.state.ana.exam = null;
   if (App.state.ana && !App.state.ana.exam) delete App.state.ana.exam;
-  const st = App.state.ana = Object.assign({ exam: (App.exams().find(e => DB.data.results.some(r => r.examId === e.id)) || App.exams()[0] || {}).id, cls: '', variant: 0, sort: 'p' }, App.state.ana || {});
+  const st = App.state.ana = Object.assign({ exam: (App.exams().find(e => DB.data.results.some(r => r.examId === e.id)) || App.exams()[0] || {}).id, cls: '', variant: 0, sort: 'p', view: 'list' }, App.state.ana || {});
+  if (st.view !== 'exam' || !DB.exam(st.exam)) return anaOverview(v, st);
   const e = DB.exam(st.exam);
   if (!e) { v.innerHTML = '<div class="card empty">Шалгалт алга</div>'; return; }
   const allRows = ANA.rows(e);
@@ -1321,7 +1325,7 @@ Pages.analysis = v => {
   const S = ANA.summary(rows);
   const pendN = rows.filter(x => x.g.details.some(d => d.pending)).length;
   const filterTitle = [st.grade ? gname(st.grade) : '', st.cls ? st.cls + ' анги' : '', st.onlySel ? `сонгосон ${rows.length} сурагч` : ''].filter(Boolean).join(' · ') || 'Бүх сурагч';
-  v.innerHTML = pageHead('Анализ', 'Анги, хувилбар, даалгавар, сэдэв бүрийн гүйцэтгэл. Excel тайлан татаж эсвэл хэвлэж болно.') + `
+  v.innerHTML = pageHead('Анализ', 'Анги, хувилбар, даалгавар, сэдэв бүрийн гүйцэтгэл. Excel тайлан татаж эсвэл хэвлэж болно.', `<button class="btn" id="anBack">← ${esc(e.name)}: ангиуд</button>`) + `
   <div class="card no-print"><div class="row">
     <label class="f grow">Шалгалт<select id="anE">${App.examOptions(st.exam)}</select></label>
     <label class="f">Анги<select id="anC"><option value="">${st.grade ? gname(st.grade) + ' бүгд' : 'Бүх анги'} (${all.length})</option>${classes.map(c => `<option ${c === st.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
@@ -1364,6 +1368,7 @@ Pages.analysis = v => {
   <h2>Сурагчид</h2><div class="tbl-wrap" id="stTbl"></div>`}`;
 
   if ($('#anPend')) $('#anPend').onclick = ev => { ev.preventDefault(); App.state.res = Object.assign(App.state.res || {}, { exam: e.id, tab: 'open', cls: st.cls || '' }); App.go('results'); };
+  $('#anBack').onclick = () => { st.view = 'classes'; App.refresh(); };
   $('#anE').onchange = ev => { st.exam = ev.target.value; st.cls = ''; st.variant = 0; App.refresh(); };
   $('#anC').onchange = ev => { st.cls = ev.target.value; App.refresh(); };
   $('#anG').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; st.grade = b.dataset.g; st.cls = ''; App.refresh(); };
@@ -1409,7 +1414,7 @@ Pages.analysis = v => {
       if (ev.target.id === 'selAll') { sorted.forEach(x => ev.target.checked ? st.sel.add(x.code) : st.sel.delete(x.code)); stTable(); selInfo(); return; }
       if (ev.target.dataset.sel) { const c = ev.target.dataset.sel; ev.target.checked ? st.sel.add(c) : st.sel.delete(c); selInfo(); return; }
       const s = ev.target.dataset.s; if (s) { st.sort = s; stTable(); return; }
-      const tr = ev.target.closest('tr[data-c]'); if (tr) studentDetail(rows.find(x => x.code === tr.dataset.c));
+      const tr = ev.target.closest('tr[data-c]'); if (tr) { const x = rows.find(y => y.code === tr.dataset.c); resultPopup(x, e, () => editResult(x.r)); }
     };
   };
   const selInfo = () => {
