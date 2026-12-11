@@ -19,6 +19,10 @@ const SHEET = {
 SHEET.HALF = { H: 105, M: [[11, 11], [137, 11], [137, 94], [11, 94]], COL_Y1: 89, FOOT: 98.5 };
 const sheetGeom = half => half ? Object.assign({}, SHEET, SHEET.HALF) : SHEET;
 const VAR_LET = ['А', 'Б', 'В', 'Г'];
+/* Хувилбарын байрлал (0–3 = А–Г). exam.varSlots: хувилбар бүр хуудасны аль дугуйд (жишээ нь Хими 10: [2, 3] = В, Г) */
+const varSlot = (exam, i) => exam && exam.varSlots && exam.varSlots[i] != null ? exam.varSlots[i] : i;
+const varLet = (exam, i) => VAR_LET[varSlot(exam, i)] || '';
+const varName = (exam, i) => (varSlot(exam, i) + 1) + ' (' + varLet(exam, i) + ')';
 const isWriteMode = exam => !!exam && exam.fillMode === 'write';
 
 /* Бүх хувилбарт нийтлэг бүтэц: байрлал бүрийн төрөл, сонголтын тоо, нөхөх хэсгүүдийн хамгийн их урт.
@@ -31,9 +35,12 @@ function examStructure(exam) {
   const st = [];
   for (let i = 0; i < n; i++) {
     const qs = vs.map(v => v[i]);
-    const type = qs[0].type;
-    if (qs.some(q => q.type !== type)) return null;
-    if (type === 'mc') st.push({ type, nOpts: Math.max(...qs.map(q => (q.options || []).filter(o => String(o).trim() !== '').length || 5)), cyr: qs.some(q => q.cyr), lab: qs.every(q => q.lab && String(q.lab) === String(qs[0].lab)) ? qs[0].lab : undefined });
+    let type = qs[0].type;
+    // сонгох ба задгай холилдсон байрлал: хуудсанд сонгох дугуй гарна, задгай хувилбарт дугуйг тооцохгүй
+    if (qs.some(q => q.type !== type)) {
+      if (qs.every(q => q.type === 'mc' || q.type === 'open')) type = 'mc'; else return null;
+    }
+    if (type === 'mc') st.push({ type, nOpts: Math.max(...qs.filter(q => q.type === 'mc').map(q => (q.options || []).filter(o => String(o).trim() !== '').length || 5)), cyr: qs.some(q => q.cyr), lab: (m => m.every(q => q.lab && String(q.lab) === String(m[0].lab)) ? m[0].lab : undefined)(qs.filter(q => q.type === 'mc')) });
     else if (type === 'open') st.push({ type, points: Math.max(...qs.map(q => +q.points || 0)) });
     else {
       const gl = [];
@@ -127,7 +134,8 @@ function sheetLayout(questions, exam, mode, common, half) {
   });
   const C = common ? S.CODE2 : S.CODE;
   const codeBoxes = Array.from({ length: C.n }, (_, i) => ({ q: -1, letter: i, x: C.x + i * C.pitch, y: C.y, w: C.w, h: C.h }));
-  const varBubbles = common ? exam.variants.map((_, k) => ({ q: -2, kind: 'var', opt: k, x: S.VAR.x + k * S.VAR.pitch, y: S.VAR.y, r: S.VAR.r, label: String(k + 1) })) : [];
+  // Хувилбарын дугуй үргэлж 4 (А, Б, В, Г) — opt нь хуудасны байрлал (varSlot)
+  const varBubbles = common ? [0, 1, 2, 3].map(k => ({ q: -2, kind: 'var', opt: k, x: S.VAR.x + k * S.VAR.pitch, y: S.VAR.y, r: S.VAR.r, label: String(k + 1) })) : [];
   return { bubbles, boxes, codeBoxes, varBubbles, items, overflow, scale: f, common: !!common };
 }
 
@@ -174,18 +182,18 @@ function renderSheet(exam, vi, student, opts = {}) {
   if (common) {
     h += `<div class="sh-cell" style="left:16mm;top:27mm;width:22mm;height:10.5mm"><span class="sh-vl">Хувилбар</span></div>`;
     L.varBubbles.forEach(b => {
-      const on = !hand && ((opts.key && known && b.opt === vi) || (student && known && b.opt === vi));
+      const on = !hand && known && (opts.key || student) && b.opt === varSlot(exam, vi);
       h += `<div class="bub var${on ? ' key' : ''}" style="left:${mm(b.x - b.r)};top:${mm(b.y - b.r)};width:${mm(2 * b.r)};height:${mm(2 * b.r)}">${b.label}</div>`;
       h += `<div class="sh-vlet" style="left:${mm(b.x - 1.5)};top:${mm(b.y + b.r + 0.2)}">${VAR_LET[b.opt] || ''}</div>`;
     });
-  } else h += `<div class="sh-cell" style="left:18mm;top:27mm;width:17mm;height:10.5mm">Хувилбар<b>${vi + 1}</b></div>`;
+  } else h += `<div class="sh-cell" style="left:18mm;top:27mm;width:17mm;height:10.5mm">Хувилбар<b>${varSlot(exam, vi) + 1}</b></div>`;
   const C = common ? S.CODE2 : S.CODE;
   h += `<div class="sh-clab" style="left:${mm(C.x)};top:26.6mm">Код (4 оронтой тоо)</div>`;
   const cd = student && /^\d{4}$/.test(student.code) ? student.code : '';
   L.codeBoxes.forEach((b, i) => { h += `<div class="wbox code" style="left:${mm(b.x)};top:${mm(b.y)};width:${mm(b.w)};height:${mm(b.h)}">${cd ? cd[i] : ''}</div>`; });
   h += `<div class="sh-cell" style="left:${common ? 72 : 69}mm;top:27mm;width:${common ? 29 : 31}mm;height:10.5mm">Анги<b>${student ? esc(student.cls) : ''}</b></div>`;
   h += `<div class="sh-name" style="left:18mm;top:38.6mm;width:84mm">${opts.printName && student ? esc(student.last + ' ' + student.first) : ''}</div>`;
-  if (hand && known) h += `<div class="sh-hand" style="left:72mm;top:38.6mm;width:30mm">Хувилбар <b>${vi + 1} (${VAR_LET[vi] || ''})</b>-г будна</div>`;
+  if (hand && known) h += `<div class="sh-hand" style="left:72mm;top:38.6mm;width:30mm">Хувилбар <b>${varName(exam, vi)}</b>-г будна</div>`;
   h += `<div class="sh-instr" style="left:14mm;top:42.5mm;width:120mm">${common ? '<b>Хувилбарынхаа дугаарыг будна</b> (А=1, Б=2, В=3, Г=4). ' : ''}Хар/хөх үзгээр дугуйг <b>бүрэн</b> будна:
     <span class="bub-ex filled"></span> зөв, <span class="bub-ex"></span><span class="bub-ex half"></span> буруу.
     ${(() => { const q0 = DB.variantQuestions(exam, 0), op = q0.map((q, i) => q.type === 'open' ? i + 1 : 0).filter(Boolean);
@@ -209,7 +217,7 @@ function renderSheet(exam, vi, student, opts = {}) {
   }
   for (const b of L.boxes) h += `<div class="wbox" style="left:${mm(b.x)};top:${mm(b.y)};width:${mm(b.w)};height:${mm(b.h)};line-height:${mm(b.h)}">${opts.key && qs ? keyDigit(qs[b.q], b) : ''}</div>`;
   const nQ = (common ? examStructure(exam) : qs).length;
-  h += `<div class="sh-foot" style="left:18mm;top:${half ? S.FOOT : 203}mm;width:112mm">${esc(exam.id)} · ${common ? (known && (student || opts.key) ? 'хувилбар ' + (vi + 1) + ' · ' : 'бүх хувилбарт · ') : 'хувилбар ' + (vi + 1) + ' · '}${nQ} даалгавар${L.overflow ? ' · <b style="color:red">БАГТААГҮЙ!</b>' : ''}</div>`;
+  h += `<div class="sh-foot" style="left:18mm;top:${half ? S.FOOT : 203}mm;width:112mm">${esc(exam.id)} · ${common ? (known && (student || opts.key) ? 'хувилбар ' + varName(exam, vi) + ' · ' : 'бүх хувилбарт · ') : 'хувилбар ' + varName(exam, vi) + ' · '}${nQ} даалгавар${L.overflow ? ' · <b style="color:red">БАГТААГҮЙ!</b>' : ''}</div>`;
   h += `</div>`;
   return h;
 }
@@ -260,10 +268,10 @@ function materialHeader(exam, vi, student) {
   <div class="m-head">
     <div class="m-top"><span>Хугацаа: ${exam.duration || 40} мин</span><span>Нийт ${fmtNum(max)} оноо</span></div>
     <div class="m-title">${esc(exam.name)}</div>
-    <div class="m-sub"><span class="m-var">Хувилбар ${vi + 1}${examStructure(exam) ? ' (' + (VAR_LET[vi] || '') + ')' : ''}</span>
+    <div class="m-sub"><span class="m-var">Хувилбар ${varName(exam, vi)}</span>
       <span>Код: <b>${student ? esc(student.code) : '__________'}</b></span>
       <span>Анги: <b>${student ? esc(student.cls) : '______'}</b></span></div>
-    ${examStructure(exam) ? `<div class="m-note"><b>Хариултын хуудасны «Хувилбар» хэсэгт ${vi + 1} гэсэн дугуйг будна.</b></div>` : ''}
+    ${examStructure(exam) ? `<div class="m-note"><b>Хариултын хуудасны «Хувилбар» хэсэгт ${varSlot(exam, vi) + 1} (${varLet(exam, vi)}) гэсэн дугуйг будна.</b></div>` : ''}
     <div class="m-note">${isWriteMode(exam) ? 'Сонгох даалгаврын хариултыг будаж, нөхөх даалгаврын хариултын цифрийг хариултын хуудасны нүдэнд бичнэ.' : 'Сонгох даалгаврын хариулт, нөхөх даалгаврын цифрүүдийг хариултын хуудсанд будна.'}</div>
   </div>`;
 }
@@ -306,7 +314,7 @@ function appendMaterial(root, exam, vi, student, withSheet = true, level = 0) {
     }
   });
   pages.forEach((p, i) => {
-    p.querySelector('.m-foot').textContent = `Хувилбар ${vi + 1} · ${i + 1}/${pages.length + (withSheet ? 1 : 0)}`;
+    p.querySelector('.m-foot').textContent = `Хувилбар ${varName(exam, vi)} · ${i + 1}/${pages.length + (withSheet ? 1 : 0)}`;
   });
   return pages.length;
 }

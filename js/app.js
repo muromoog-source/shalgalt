@@ -807,7 +807,7 @@ Pages.print = v => {
   </div>`;
   const opts = () => {
     const ex = DB.exam(st.exam);
-    const varChecks = ex ? `<div class="f"><span>Хувилбар</span><div class="row tight">${ex.variants.map((_, i) => `<label class="pill"><input type="checkbox" data-vi="${i}" ${st.vars[i] ? 'checked' : ''}> ${i + 1}</label>`).join('')}</div></div>` : '';
+    const varChecks = ex ? `<div class="f"><span>Хувилбар</span><div class="row tight">${ex.variants.map((_, i) => `<label class="pill"><input type="checkbox" data-vi="${i}" ${st.vars[i] ? 'checked' : ''}> ${varName(ex, i)}</label>`).join('')}</div></div>` : '';
     const clsSel = `<label class="f">Анги<select id="prC">${App.classOptions(st.cls, '— анги сонгох —')}</select></label>`;
     let h = '';
     if (st.mode === 'blank') h = (ex && examStructure(ex) ? `<div class="note info">Бүх хувилбарт <b>нэг ижил</b> хуудас. Сурагч хувилбарынхаа дугаарыг (А=1, Б=2, В=3, Г=4) хуудсан дээр будна.</div>
@@ -817,7 +817,7 @@ Pages.print = v => {
     if (st.mode === 'variant') h = varChecks + `<label class="pill big"><input type="checkbox" id="prWs" ${st.withSheet ? 'checked' : ''}> Материалын ард хариултын хуудас</label>
       <label class="f">Хувилбар бүрийг (хариултын хуудастай нь) хамгийн ихдээ хэдэн нүүрт багтаах<input type="number" id="prMax" min="1" max="20" value="${st.maxPages || ''}" placeholder="жишээ: 4" style="width:110px"></label>`;
     if (st.mode === 'class' || st.mode === 'sheets') h = clsSel + `<label class="f">Хувилбар хуваарилах<select id="prA"><option value="cycle">Ээлжлэн (1, 2, 3, 4, 1, …)</option>
-      ${ex ? ex.variants.map((_, i) => `<option value="${i}">Бүгдэд хувилбар ${i + 1}</option>`).join('') : ''}</select></label>
+      ${ex ? ex.variants.map((_, i) => `<option value="${i}">Бүгдэд хувилбар ${varName(ex, i)}</option>`).join('') : ''}</select></label>
       <label class="pill big"><input type="checkbox" id="prNm" ${st.names ? 'checked' : ''}> Нэр хэвлэх</label>
       ${st.mode === 'sheets' ? `${ex && halfFits(ex) ? `<label class="pill big"><input type="checkbox" id="prHf" ${st.half ? 'checked' : ''}> Хагас хуудас (A5-д 2, A4-т 4)</label>` : ''}` : ''}
       ${ex && examStructure(ex) ? `<label class="pill big"><input type="checkbox" id="prHv" ${st.handVar ? 'checked' : ''}> Хувилбарыг сурагч гараар будна</label>
@@ -1117,7 +1117,7 @@ function showScanResult(r, onDone) {
     const exist = code && DB.data.results.find(x => x.examId === e.id && x.code === code);
     box.innerHTML = `<div class="card">
       <div class="row"><div class="grow"><b>${esc(e.name)}</b>${r.manualQr ? ' <span class="badge mid">QR-гүй уншсан</span>' : ''}<br><span class="mut">${r.fname ? esc(r.fname) : ''}</span>
-        <div class="row tight" style="margin-top:6px"><span class="mut small">Хувилбар:</span>${e.variants.map((_, k) => `<button class="btn sm ${r.variant === k + 1 ? 'pri' : ''}" data-var="${k + 1}">${k + 1}${VAR_LET[k] ? ' (' + VAR_LET[k] + ')' : ''}</button>`).join('')}
+        <div class="row tight" style="margin-top:6px"><span class="mut small">Хувилбар:</span>${e.variants.map((_, k) => `<button class="btn sm ${r.variant === k + 1 ? 'pri' : ''}" data-var="${k + 1}">${varName(e, k)}</button>`).join('')}
         ${r.ctx ? `<select id="rsEx" class="small" style="padding:4px 6px" title="Өөр шалгалтын хуудас бол"><option value="">Өөр шалгалтаар унших…</option>${DB.data.exams.filter(x => x.id !== e.id).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>` : ''}</div></div>
       <div class="score-big">${fmtNum(g.score)}<span class="mut" style="font-size:16px">/${fmtNum(g.max)} · ${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</span></div></div>
       <div class="row" style="margin:8px 0">
@@ -1202,9 +1202,9 @@ function openScoreModal(q, i, cur, cb) {
 /* Хувилбар будаагүй / давхар будсан үед багшаар сонгуулах */
 function chooseVariant(r, box, cont, skip) {
   const n = r.exam.variants.length;
-  box.innerHTML = `<div class="card" style="margin:0"><b style="color:var(--warn)">⚠ Хувилбар ${r.varIssue === 'multi' ? 'давхар будсан' : 'будаагүй'} байна</b>
+  box.innerHTML = `<div class="card" style="margin:0"><b style="color:var(--warn)">⚠ ${r.varIssue === 'absent' ? 'Будсан хувилбар энэ шалгалтад сайтад ороогүй байна' : 'Хувилбар ' + (r.varIssue === 'multi' ? 'давхар будсан' : 'будаагүй') + ' байна'}</b>
     <p class="mut small" style="margin:6px 0 10px">${esc(r.exam.name)} · ${r.code ? 'код ' + esc(r.code) : ''}. Сурагчийн материалын хувилбарыг сонгоно уу:</p>
-    <div class="pick-opts">${Array.from({ length: n }, (_, k) => `<button data-v="${k + 1}" style="width:auto;border-radius:12px;padding:0 16px">${k + 1} (${VAR_LET[k] || ''})</button>`).join('')}</div>
+    <div class="pick-opts">${Array.from({ length: n }, (_, k) => `<button data-v="${k + 1}" style="width:auto;border-radius:12px;padding:0 16px">${varName(r.exam, k)}</button>`).join('')}</div>
     <div class="row end" style="margin-top:10px"><button class="btn" id="cvSkip">Алгасах</button></div></div>`;
   box.querySelector('.pick-opts').onclick = ev => {
     const v = +ev.target.dataset.v; if (!v) return;
@@ -1260,7 +1260,7 @@ function showScanPanel(r) {
       <div class="sf-head">
         <div class="sf-score"><b>${fmtNum(g.score)}</b><span>/${fmtNum(g.max)}</span><em>${fmtNum(p100)}%</em><i class="badge ${p100 >= 70 ? 'easy' : p100 >= 60 ? 'mid' : 'hard'}">${letterGrade(p100)}</i></div>
         <div class="sf-who">${who}<div class="mut small">${esc(e.name)}</div>
-          <div class="row tight" style="margin-top:4px">${e.variants.map((_, k) => `<button class="btn sm ${r.variant === k + 1 ? 'pri' : ''}" data-var="${k + 1}" style="padding:3px 9px">${k + 1}</button>`).join('')}</div></div>
+          <div class="row tight" style="margin-top:4px">${e.variants.map((_, k) => `<button class="btn sm ${r.variant === k + 1 ? 'pri' : ''}" data-var="${k + 1}" style="padding:3px 9px">${varName(e, k)}</button>`).join('')}</div></div>
       </div>
       ${needPick || !r.qr.code ? `<select id="sfSt" class="w100 sf-sel"><option value="">— сурагч сонгох —</option>${studs.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(s.cls)} · ${esc(s.last)} ${esc(s.first)} (${esc(s.code)})</option>`).join('')}</select>` : ''}
       ${warns.length ? `<div class="sf-warn">⚠ ${warns.join(' · ')}</div>` : ''}
@@ -1356,7 +1356,7 @@ Pages.analysis = v => {
   </table></div>` : ''}
   <h2>Даалгаврын анализ</h2>
   <div class="row no-print" style="margin-bottom:8px"><div class="vtabs" style="margin:0" id="anV">
-    <button data-v="0" class="${!st.variant ? 'on' : ''}">Бүх хувилбар</button>${e.variants.map((_, i) => `<button data-v="${i + 1}" class="${st.variant === i + 1 ? 'on' : ''}">Хувилбар ${i + 1}</button>`).join('')}</div></div>
+    <button data-v="0" class="${!st.variant ? 'on' : ''}">Бүх хувилбар</button>${e.variants.map((_, i) => `<button data-v="${i + 1}" class="${st.variant === i + 1 ? 'on' : ''}">Хувилбар ${varName(e, i)}</button>`).join('')}</div></div>
   <div class="tbl-wrap" id="itemTbl"></div>
   <p class="mut small">Гүйцэтгэл (P) — зөв гүйцэтгэсэн хувь: ≥80% хялбар, 40–80% дунд, &lt;40% хүнд. Ялгах чадвар (D) = дээд 27% бүлгийн гүйцэтгэл − доод 27% бүлгийн гүйцэтгэл: ≥0,4 маш сайн, 0,3–0,4 сайн, 0,2–0,3 дунд, &lt;0,2 сул (засварлах шаардлагатай).
   Хувилбар сонговол сонгох даалгаврын хариулт бүрийг хэдэн сурагч сонгосныг (дистрактор анализ) харуулна, <b style="color:var(--ok)">ногоон</b> нь зөв хариулт.</p>

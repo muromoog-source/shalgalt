@@ -22,6 +22,15 @@ const DB = {
       let added = 0;
       for (const q of DEFAULT_BANK.questions) if (!seen.has(q.id)) { if (!qids.has(q.id)) { d.questions.push(JSON.parse(JSON.stringify(q))); added++; } d.seeded.push(q.id); }
       for (const e of DEFAULT_BANK.exams) if (!seen.has('exam:' + e.id)) { if (!eids.has(e.id)) d.exams.push(JSON.parse(JSON.stringify(e))); d.seeded.push('exam:' + e.id); }
+      // Бэлэн шалгалт шинэчлэгдсэн бол (rev ихэссэн: хувилбар нэмэгдсэн, хувилбарын нэр г.м.) хувилбаруудыг шинэчилнэ
+      for (const e of DEFAULT_BANK.exams) {
+        const x = d.exams.find(y => y.id === e.id);
+        if (x && x.builtin && (x.rev || 0) < (e.rev || 0)) {
+          x.variants = JSON.parse(JSON.stringify(e.variants)); x.name = e.name; x.rev = e.rev;
+          if (e.varSlots) x.varSlots = e.varSlots.slice(); else delete x.varSlots;
+          added++;
+        }
+      }
       // хуучин хувилбарт зураг нь файлын замаар (images/...) хадгалагдсан бол суулгасан зургаар солих
       const emb = new Map(DEFAULT_BANK.questions.filter(q => String(q.image).startsWith('data:')).map(q => [q.id, q.image]));
       for (const q of d.questions) if (String(q.image || '').startsWith('images/') && emb.has(q.id)) { q.image = emb.get(q.id); added++; }
@@ -161,7 +170,7 @@ function gradeAnswers(questions, answers) {
     if (q.type === 'mc') {
       s = a === q.answer ? +q.points : 0;
     } else if (q.type === 'open') {          // задгай: багш гараар оруулсан оноо ('' = хараахан оруулаагүй)
-      if (a === '' || a == null) pending = true;
+      if (a === '' || a == null || isNaN(parseFloat(String(a).replace(',', '.')))) pending = true;   // хуудсан дээрх дугуйн үсэг бол оноо биш
       else s = Math.max(0, Math.min(+q.points, parseFloat(String(a).replace(',', '.')) || 0));
     } else {
       const gs = fillGroups(q), parts = fillParts(q, a);
