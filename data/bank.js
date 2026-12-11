@@ -27793,11 +27793,7 @@ window.DEFAULT_BANK = {
    ],
    "builtin": true,
    "fillMode": "write",
-   "varSlots": [
-    2,
-    3
-   ],
-   "rev": 2
+   "rev": 3
   },
   {
    "id": "em8",

@@ -297,7 +297,9 @@ const OMR = {
       const on = vm.filter(m => m.f >= this.FILL_T && m.f > vm[0].f - 0.25);
       if (on.length === 1) {
         on[0].on = true;
-        const vi = exam.variants.findIndex((_, i) => varSlot(exam, i) === on[0].opt);   // хуудасны дугуй → сайтын хувилбар
+        let vi = exam.variants.findIndex((_, i) => varSlot(exam, i) === on[0].opt);   // хуудасны дугуй → сайтын хувилбар
+        // 2 хувилбартай шалгалтад В → А, Г → Б (4 дугуйтай ч, 2 дугуйтай хуучин хуудас ч уншина)
+        if (vi < 0 && !exam.varSlots && exam.variants.length && 4 % exam.variants.length === 0) vi = on[0].opt % exam.variants.length;
         if (vi >= 0) variant = vi + 1; else varIssue = 'absent';
       }
       else { varIssue = on.length ? 'multi' : 'none'; on.forEach(m => m.on = true); }
