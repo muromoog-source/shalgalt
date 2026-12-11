@@ -47,6 +47,7 @@ const Sync = {
 
   onUser() {
     if (this.channel) { this.client.removeChannel(this.channel); this.channel = null; }
+    this.gate(!this.user);
     if (!this.user) { this.setStatus('login'); return; }
     const m = this.meta();
     if (m.uid !== this.user.id) { this._meta = { docs: {}, lastPull: null, uid: this.user.id }; this.saveMeta(); }
@@ -61,7 +62,42 @@ const Sync = {
 
   async signIn(email, pass) { const r = await this.client.auth.signInWithPassword({ email, password: pass }); if (r.error) throw r.error; },
   async signUp(email, pass) { const r = await this.client.auth.signUp({ email, password: pass }); if (r.error) throw r.error; return r.data; },
-  async signOut() { await this.client.auth.signOut(); this.user = null; this.setStatus('login'); },
+  async signOut() { await this.client.auth.signOut(); this.user = null; this.setStatus('login'); this.gate(true); },
+
+  /* Нэвтрэх хаалт: сайтад орохдоо заавал нэвтэрнэ. Нэвтэрсэн session нь энэ төхөөрөмжийн
+     localStorage-д хадгалагдаж, токен автоматаар сунгагддаг тул дахин асуухгүй («Гарах» дарвал л асууна). */
+  gate(show) {
+    let g = document.getElementById('loginGate');
+    if (!show) { if (g) g.remove(); document.body.classList.remove('gated'); return; }
+    if (g) return;
+    document.body.classList.add('gated');
+    g = document.createElement('div'); g.id = 'loginGate';
+    const sch = (window.DB && DB.data && DB.data.settings && DB.data.settings.school) || 'Мандал 4-р сургууль';
+    g.innerHTML = `<form class="lg-box" autocomplete="on">
+      <div class="lg-anim" aria-hidden="true"><svg viewBox="0 0 220 170"><g class="sheet"><rect x="8" y="10" width="112" height="150" rx="4"/><rect class="mk" x="12" y="14" width="8" height="8"/><rect class="mk" x="108" y="14" width="8" height="8"/><rect class="mk" x="12" y="148" width="8" height="8"/><rect class="mk" x="108" y="148" width="8" height="8"/><rect class="qr" x="86" y="26" width="18" height="18"/><line class="ln" x1="28" y1="32" x2="74" y2="32"/><line class="ln" x1="28" y1="38" x2="62" y2="38"/><circle class="b " style="--d:0.90s" cx="38" cy="52" r="5"/><circle class="b f" style="--d:0.90s" cx="54" cy="52" r="5"/><circle class="b " style="--d:0.90s" cx="70" cy="52" r="5"/><circle class="b " style="--d:0.90s" cx="86" cy="52" r="5"/><text x="18" y="55">1</text><circle class="b " style="--d:1.08s" cx="38" cy="67" r="5"/><circle class="b " style="--d:1.08s" cx="54" cy="67" r="5"/><circle class="b " style="--d:1.08s" cx="70" cy="67" r="5"/><circle class="b f" style="--d:1.08s" cx="86" cy="67" r="5"/><text x="18" y="70">2</text><circle class="b f" style="--d:1.26s" cx="38" cy="82" r="5"/><circle class="b " style="--d:1.26s" cx="54" cy="82" r="5"/><circle class="b " style="--d:1.26s" cx="70" cy="82" r="5"/><circle class="b " style="--d:1.26s" cx="86" cy="82" r="5"/><text x="18" y="85">3</text><circle class="b " style="--d:1.44s" cx="38" cy="97" r="5"/><circle class="b " style="--d:1.44s" cx="54" cy="97" r="5"/><circle class="b f" style="--d:1.44s" cx="70" cy="97" r="5"/><circle class="b " style="--d:1.44s" cx="86" cy="97" r="5"/><text x="18" y="100">4</text><circle class="b " style="--d:1.62s" cx="38" cy="112" r="5"/><circle class="b f" style="--d:1.62s" cx="54" cy="112" r="5"/><circle class="b " style="--d:1.62s" cx="70" cy="112" r="5"/><circle class="b " style="--d:1.62s" cx="86" cy="112" r="5"/><text x="18" y="115">5</text><circle class="b " style="--d:1.80s" cx="38" cy="127" r="5"/><circle class="b " style="--d:1.80s" cx="54" cy="127" r="5"/><circle class="b " style="--d:1.80s" cx="70" cy="127" r="5"/><circle class="b f" style="--d:1.80s" cx="86" cy="127" r="5"/><text x="18" y="130">6</text></g><g class="phone"><rect class="ph" x="0" y="0" width="62" height="112" rx="10"/><rect class="scr" x="5" y="10" width="52" height="88" rx="3"/><rect class="fr" x="10" y="20" width="42" height="64" rx="2"/><line class="scan" x1="10" y1="22" x2="52" y2="22"/><circle class="cam" cx="31" cy="5" r="1.6"/></g><g class="ok"><rect x="140" y="8" width="64" height="30" rx="15"/><text x="172" y="28">✓ 6/6</text></g></svg></div><h2>📝 Шалгалтын систем</h2><p class="mut">${esc(sch)} · нэвтэрнэ үү</p>
+      <label class="f">Имэйл<input type="email" id="lgE" autocomplete="username" required></label>
+      <label class="f">Нууц үг<input type="password" id="lgP" autocomplete="current-password" required></label>
+      <label class="pill" style="margin:4px 0 10px"><input type="checkbox" id="lgS"> Нууц үг харах</label>
+      <button class="btn pri" id="lgIn" type="submit" style="width:100%">Нэвтрэх</button>
+      <p class="lg-err" id="lgErr"></p>
+      <p class="mut small">Энэ төхөөрөмжөөс нэг нэвтэрсний дараа дахин асуухгүй.</p></form>`;
+    document.body.appendChild(g);
+    const E = g.querySelector('#lgE'), P = g.querySelector('#lgP'), err = g.querySelector('#lgErr'), btn = g.querySelector('#lgIn');
+    g.querySelector('#lgS').onchange = ev => { P.type = ev.target.checked ? 'text' : 'password'; };
+    g.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault(); err.textContent = ''; btn.disabled = true; btn.textContent = 'Нэвтэрч байна…';
+      try {
+        await this.signIn(E.value.trim(), P.value);
+        const { data } = await this.client.auth.getSession();
+        if (data.session && (!this.user || this.user.id !== data.session.user.id)) { this.user = data.session.user; this.onUser(); }
+      } catch (e2) {
+        const m = String(e2.message || e2);
+        err.textContent = /invalid login/i.test(m) ? 'Имэйл эсвэл нууц үг буруу байна.' : /confirm/i.test(m) ? 'Имэйл хаяг баталгаажаагүй байна.' : /fetch|network/i.test(m) ? 'Интернэт холболтоо шалгана уу.' : 'Алдаа: ' + m;
+      }
+      btn.disabled = false; btn.textContent = 'Нэвтрэх';
+    };
+    setTimeout(() => E.focus(), 50);
+  },
 
   /* локал өгөгдлийг doc болгох */
   docs() {
