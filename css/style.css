@@ -368,3 +368,6 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #f5f8ff; }
 @keyframes lgFill { 0%, 32% { fill: #1e293b; stroke: #1e293b; } 40%, 86% { fill: #16a34a; stroke: #16a34a; } 94%, 100% { fill: #1e293b; stroke: #1e293b; } }
 @keyframes lgOk { 0%, 68% { opacity: 0; transform: translateY(8px); } 74%, 90% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lg-anim * { animation: none !important; } }
+
+/* Хоосон (будаагүй) даалгавар */
+.ac.bl, .ans.bl { background: #f1f5f9 !important; border: 1.5px dashed #64748b !important; color: #475569 !important; }

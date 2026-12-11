@@ -90,6 +90,8 @@ function fillParts(q, a) {
 }
 function fillShow(q, a) { return fillParts(q, a).map(p => p.replace(/_/g, '') || '·').join(','); }
 function fillBlank(a) { return !String(a || '').replace(/[_,]/g, ''); }
+/* Хоосон (будаагүй/бичээгүй) даалгаврын дугаарууд — задгай даалгаврыг тооцохгүй (багш оноо өгнө) */
+function blankItems(qs, ans) { return (qs || []).map((q, i) => q.type !== 'open' && fillBlank(ans[i]) ? i + 1 : 0).filter(Boolean); }
 
 /* Сонголтын үсэг: газарзүй зэрэг кирилл (А Б В Г) эсвэл латин (A B C D E). Дотооддоо үргэлж A–E хадгална. */
 const CYR_L = 'АБВГД';
@@ -97,7 +99,7 @@ function optL(q, k) { return (q && q.lab ? q.lab : q && q.cyr ? CYR_L : LETTERS)
 /* Хариултыг харуулах: сонгох → үсэг, задгай → «оноо/дээд» эсвэл ✍ (багш оруулаагүй), нөхөх → хэсгүүд */
 function ansShow(q, a) {
   if (!q) return a || '–';
-  if (q.type === 'mc') { const k = LETTERS.indexOf(a); return k >= 0 ? optL(q, k) : (a || '–'); }
+  if (q.type === 'mc') { const k = a ? LETTERS.indexOf(a) : -1; return k >= 0 ? optL(q, k) : (a || '–'); }
   if (q.type === 'open') return a === '' || a == null ? '✍' : a + '/' + fmtNum(+q.points);
   return fillShow(q, a);
 }

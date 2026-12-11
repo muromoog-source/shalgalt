@@ -1132,14 +1132,15 @@ function showScanResult(r, onDone) {
           <label class="f grow">${r.codeSrc === 'hand' ? 'Сурагч (шаардлагатай бол солино)' : 'Сурагч сонгох (хоосон хуудас)'}<select id="rsSt"><option value="">— сонгох —</option>${studs.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(s.cls)} · ${esc(s.last)} ${esc(s.first)} (${esc(s.code)})</option>`).join('')}</select></label>`}
       </div>
       ${exist && !r.manual ? `<div class="note">Энэ сурагчийн үр дүн өмнө нь хадгалагдсан байна (${fmtNum(gradeAnswers(qs, exist.answers).score)} оноо). Хадгалбал солигдоно.</div>` : ''}
-      ${lowSet.size ? `<div class="note">⚠ Гараар бичсэн ${lowSet.size} цифрийг камер эргэлзээтэй таньсан. Шаргал хүрээтэй даалгавар дээр дарж зурагтай нь харьцуулна уу.</div>` : ''}
+      ${(bl => bl.length ? `<div class="note">○ <b>${bl.length} даалгавар хоосон</b> (будаагүй/бичээгүй): ${bl.join(', ')}-р даалгавар. Сурагч үнэхээр хоосон орхисон эсэхийг шалгана уу.</div>` : '')(blankItems(qs, ans))}
+      ${lowSet.size ? `<div class="note">⚠ ${lowQ.size} даалгаварт эргэлзээтэй уншилт байна (сул/баллуурдсан дугуй эсвэл тодорхой бус цифр). Шар хүрээтэй даалгавар дээр дарж зурагтай нь харьцуулна уу.</div>` : ''}
       <div class="ans-grid" style="margin-top:10px">${qs.map((q, i) => {
         const d = g.details[i], a = ans[i] || '';
         const cls = d.ok ? 'ok' : (d.s > 0 ? 'part' : 'no');
         let shown = ansShow(q, a);
         if (q.type === 'fill') shown = fillShow(q, a);
         const low = lowQ.has(i);
-        return `<div class="ans ${cls} ${/[*_]/.test(a) || !a || low ? 'warn' : ''}" data-i="${i}" ${low ? 'style="outline:2px solid #f59e0b"' : ''}><small>${i + 1}.${low ? ' ⚠ шалга' : ''}</small><b>${esc(shown)}</b><small>${d.ok ? '✓' : 'зөв: ' + esc(q.answer)}</small></div>`;
+        return `<div class="ans ${cls} ${/[*_]/.test(a) || !a || low ? 'warn' : ''} ${q.type !== 'open' && fillBlank(a) ? 'bl' : ''}" data-i="${i}" ${low ? 'style="outline:2px solid #f59e0b"' : ''}><small>${i + 1}.${low ? ' ⚠ шалга' : ''}</small><b>${esc(shown)}</b><small>${d.ok ? '✓' : 'зөв: ' + esc(q.answer)}</small></div>`;
       }).join('')}</div>
       <p class="mut small">Хариулт дээр дарж засна. <b>*</b> — давхар будсан, <b>–/·</b> — будаагүй.</p>
       <div class="row end"><button class="btn" id="rsSkip">Алгасах</button><button class="btn ok lg" id="rsSave">✓ Хадгалах</button></div>
@@ -1167,7 +1168,7 @@ function showScanResult(r, onDone) {
     if (q.type === 'open') return openScoreModal(q, i, ans[i], v => { ans[i] = v; render(); });
     if (q.type === 'mc') {
       const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${optL(q, k)}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div>`);
-      m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; m.close(); render(); } };
+      m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; lowQ.delete(i); lowSet.delete(i + ":b"); m.close(); render(); } };
     } else {
       const bs = (r.boxes || []).filter(b => b.q === i);
       fillEditModal(q, i, ans[i], bs, v => { ans[i] = v; bs.forEach(b => lowSet.delete(i + ':' + b.letter)); lowQ.delete(i); render(); });
@@ -1257,7 +1258,9 @@ function showScanPanel(r) {
     const needPick = !r.qr.code && (codeLow || !st);
     const warns = [];
     if (codeLow) warns.push(`Гараар бичсэн код «${esc((r.codeRaw || '').replace(/_/g, '·'))}» эргэлзээтэй`);
-    if (lowSet.size) warns.push(`${lowSet.size} цифр эргэлзээтэй (шар)`);
+    if (lowQ.size) warns.push(`${lowQ.size} даалгавар эргэлзээтэй (шар)`);
+    const blanks = blankItems(qs, ans);
+    if (blanks.length) warns.push(`<b>${blanks.length} даалгавар хоосон</b> (${blanks.join(', ')})`);
     if (exist) warns.push('Өмнө хадгалсан үр дүнг солино');
     panel.innerHTML = `
       <div class="sf-head">
@@ -1272,7 +1275,7 @@ function showScanPanel(r) {
         let shown = ansShow(q, a);
         if (q.type === 'fill') shown = fillShow(q, a);
         const cls = d.ok ? 'ok' : (d.s > 0 ? 'part' : 'no');
-        return `<button class="ac ${cls} ${q.type === 'fill' ? 'wide' : ''} ${lowQ.has(i) ? 'low' : ''}" data-i="${i}"><small>${i + 1}</small>${esc(shown)}</button>`;
+        return `<button class="ac ${cls} ${q.type === 'fill' ? 'wide' : ''} ${lowQ.has(i) ? 'low' : ''} ${q.type !== 'open' && fillBlank(a) ? 'bl' : ''}" data-i="${i}"><small>${i + 1}</small>${esc(shown)}</button>`;
       }).join('')}</div>
       <div class="sf-btns"><button class="btn lg" id="sfSkip">Алгасах</button><button class="btn ok lg" id="sfSave">✓ Хадгалах</button></div>`;
     if ($('#sfSt')) $('#sfSt').onchange = ev => { code = ev.target.value; codeLow = false; render(); };
@@ -1291,7 +1294,7 @@ function showScanPanel(r) {
       if (q.type === 'open') return openScoreModal(q, i, ans[i], v => { ans[i] = v; render(); });
       if (q.type === 'mc') {
         const m = modal(`<h3>${i + 1}-р даалгавар</h3><div class="pick-opts">${(q.options.length ? q.options : [1, 2, 3, 4, 5]).map((_, k) => `<button class="${ans[i] === LETTERS[k] ? 'on' : ''}" data-v="${LETTERS[k]}">${optL(q, k)}</button>`).join('')}<button data-v="" style="width:auto;border-radius:20px;padding:0 12px">Хоосон</button></div><p class="mut small">Зөв хариулт: <b>${esc(q.answer)}</b></p>`);
-        m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; m.close(); render(); } };
+        m.el.onclick = ev => { if (ev.target.dataset.v !== undefined) { ans[i] = ev.target.dataset.v; lowQ.delete(i); lowSet.delete(i + ":b"); m.close(); render(); } };
       } else {
         const bs = (r.boxes || []).filter(b => b.q === i);
         fillEditModal(q, i, ans[i], bs, v => { ans[i] = v; bs.forEach(b => lowSet.delete(i + ':' + b.letter)); lowQ.delete(i); render(); });
