@@ -1325,7 +1325,7 @@ Pages.analysis = v => {
   <div class="card no-print"><div class="row">
     <label class="f grow">Шалгалт<select id="anE">${App.examOptions(st.exam)}</select></label>
     <label class="f">Анги<select id="anC"><option value="">${st.grade ? gname(st.grade) + ' бүгд' : 'Бүх анги'} (${all.length})</option>${classes.map(c => `<option ${c === st.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-    <button class="btn" id="anX">📤 Excel тайлан</button><button class="btn" id="anP">🖨 Хэвлэх</button></div>
+    <button class="btn pri" id="anR">📋 Шалгалтын дүгнэлт</button><button class="btn" id="anX">📤 Excel тайлан</button><button class="btn" id="anP">🖨 Хэвлэх</button></div>
     <div class="row" style="margin-top:12px">
       <div class="seg" id="anG"><button data-g="" class="${!st.grade ? 'on' : ''}">Бүгд (${allRows.length})</button>${gkeys.map(k => `<button data-g="${k}" class="${st.grade === k ? 'on' : ''}">${gname(k)} (${allRows.filter(x => gkey(x.cls) === k).length})</button>`).join('')}</div>
       <button class="btn" id="anSel">☑ Сурагч сонгох${st.sel.size ? ` <b>(${st.sel.size})</b>` : ''}</button>
@@ -1351,8 +1351,8 @@ Pages.analysis = v => {
     <div class="chart-box"><h3>Сэдвийн эзэмшил (%)</h3><div class="cv"><canvas id="chT"></canvas></div></div>
     <div class="chart-box"><h3>Хувилбараар дундаж (%)</h3><div class="cv"><canvas id="chV"></canvas></div></div>
   </div>
-  ${classes.length > 1 ? `<h2>Ангиудын харьцуулалт</h2><div class="tbl-wrap"><table class="t"><tr><th>Анги</th><th class="num">Сурагч</th><th class="num">Дундаж</th><th class="num">%</th><th class="num">Медиан</th><th class="num">Амжилт</th><th class="num">Чанар</th><th class="c">A</th><th class="c">B</th><th class="c">C</th><th class="c">D</th><th class="c">F</th></tr>
-    ${classes.map(c => { const s = ANA.summary(all.filter(x => x.cls === c)); return `<tr><td><b>${esc(c)}</b></td><td class="num">${s.n}</td><td class="num">${fmtNum(s.mean)}</td><td class="num">${fmtNum(s.meanP)}%</td><td class="num">${fmtNum(s.median)}</td><td class="num">${fmtNum(s.pass)}%</td><td class="num">${fmtNum(s.quality)}%</td>${'ABCDF'.split('').map(k => `<td class="c">${s.grades[k]}</td>`).join('')}</tr>`; }).join('')}
+  ${classes.length > 1 ? `<h2>Ангиудын харьцуулалт</h2><div class="tbl-wrap"><table class="t"><tr><th>Анги</th><th class="num">Сурагч</th><th class="num">Дундаж</th><th class="num">%</th><th class="num">Медиан</th><th class="num">Амжилт</th><th class="num">Чанар</th>${GRADES.map(k => `<th class="c">${k}</th>`).join('')}</tr>
+    ${classes.map(c => { const s = ANA.summary(all.filter(x => x.cls === c)); return `<tr><td><b>${esc(c)}</b></td><td class="num">${s.n}</td><td class="num">${fmtNum(s.mean)}</td><td class="num">${fmtNum(s.meanP)}%</td><td class="num">${fmtNum(s.median)}</td><td class="num">${fmtNum(s.pass)}%</td><td class="num">${fmtNum(s.quality)}%</td>${GRADES.map(k => `<td class="c">${s.grades[k] || ''}</td>`).join('')}</tr>`; }).join('')}
   </table></div>` : ''}
   <h2>Даалгаврын анализ</h2>
   <div class="row no-print" style="margin-bottom:8px"><div class="vtabs" style="margin:0" id="anV">
@@ -1370,7 +1370,8 @@ Pages.analysis = v => {
   $('#anOnly').onchange = ev => { st.onlySel = ev.target.checked; App.refresh(); };
   $('#anSel').onclick = () => pickStudents(allRows.filter(x => !st.grade || gkey(x.cls) === st.grade), st);
   $('#anP').onclick = () => { App.setPageSize('A4 portrait', '12mm'); document.body.classList.add('print-view'); setTimeout(() => window.print(), 200); };
-  $('#anX').onclick = () => exportAnalysis(e, all, classes);
+  $('#anX').onclick = () => exportAnalysis(e, rows, filterTitle);
+  $('#anR').onclick = () => REPORT.show(e, rows, filterTitle);
   if (!rows.length) return;
 
   const items = () => {
@@ -1419,8 +1420,7 @@ Pages.analysis = v => {
 
   // Графикууд
   const C = (id, cfg) => { const el = $('#' + id); if (el) App.charts.push(new Chart(el, Object.assign({ options: {} }, cfg, { options: Object.assign({ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }, cfg.options || {}) }))); };
-  const gcol = ['#16a34a', '#65a30d', '#ca8a04', '#ea580c', '#dc2626'];
-  C('chG', { type: 'bar', data: { labels: ['A (90+)', 'B (80+)', 'C (70+)', 'D (60+)', 'F (<60)'], datasets: [{ data: 'ABCDF'.split('').map(k => S.grades[k]), backgroundColor: gcol }] }, options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+  C('chG', { type: 'bar', data: { labels: GRADES.map((k, i) => `${k} (${gradeRange(i)})`), datasets: [{ data: GRADES.map(k => S.grades[k]), backgroundColor: GRADE_COL }] }, options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
   const bins = 10, mx = S.maxPts || 1, hist = new Array(bins).fill(0);
   rows.forEach(x => hist[Math.min(bins - 1, Math.floor(x.score / mx * bins))]++);
   C('chH', { type: 'bar', data: { labels: hist.map((_, i) => `${fmtNum(mx * i / bins, 0)}–${fmtNum(mx * (i + 1) / bins, 0)}`), datasets: [{ data: hist, backgroundColor: '#2f5597' }] }, options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
@@ -1477,21 +1477,7 @@ function pickStudents(list, st) {
   E('#psOk').onclick = () => { st.sel = sel; st.onlySel = sel.size > 0; st.cls = ''; m.close(); App.refresh(); };
 }
 
-function exportAnalysis(e, all, classes) {
-  if (!all.length) return toast('Үр дүн алга', 'warn');
-  const maxQ = Math.max(...e.variants.map(v => v.length));
-  const stRows = [['Код', 'Овог нэр', 'Анги', 'Хувилбар', 'Оноо', 'Боломжит', '%', 'Үнэлгээ', ...Array.from({ length: maxQ }, (_, i) => `Д${i + 1}`), ...Array.from({ length: maxQ }, (_, i) => `Х${i + 1}`)]];
-  [...all].sort((a, b) => byClass(a.cls, b.cls) || b.p - a.p).forEach(x => stRows.push([x.code, x.name, x.cls, x.variant, x.score, x.max, round1(x.p), letterGrade(x.p), ...x.g.details.map(d => d.s), ...x.r.answers]));
-  const clsRows = [['Анги', 'Сурагч', 'Дундаж', 'Гүйцэтгэл %', 'Медиан', 'Ст.хазайлт', 'Бага', 'Их', 'Амжилт %', 'Чанар %', 'A', 'B', 'C', 'D', 'F']];
-  [...classes, null].forEach(c => { const s = ANA.summary(c ? all.filter(x => x.cls === c) : all); clsRows.push([c || 'НИЙТ', s.n, round1(s.mean), round1(s.meanP), s.median, round1(s.sd), s.min, s.max, s.pass, s.quality, ...'ABCDF'.split('').map(k => s.grades[k])]); });
-  const itRows = [['Хувилбар', '№', 'Сэдэв', 'Төрөл', 'Зөв хариулт', 'Гүйцэтгэл %', 'Ялгах чадвар', 'A', 'B', 'C', 'D', 'E', 'Хоосон', 'Давхар', 'Асуулт']];
-  for (let vn = 0; vn <= e.variants.length; vn++) {
-    ANA.items(e, all, vn).forEach(it => { if (!it.q || !it.n) return; itRows.push([vn || 'Бүгд', it.pos + 1, [...it.topics].join(', '), it.q.type === 'mc' ? 'сонгох' : 'нөхөх', vn ? it.q.answer : '', round1(it.P), it.D == null ? '' : Math.round(it.D * 100) / 100, ...(vn ? 'ABCDE'.split('').map(L => it.opts[L] || 0) : ['', '', '', '', '']), it.blank, it.multi, vn ? it.q.text.replace(/<[^>]+>/g, ' ') : '']); });
-  }
-  const tpRows = [['Анги', 'Сэдэв', 'Авсан', 'Боломжит', 'Эзэмшил %']];
-  [...classes, null].forEach(c => ANA.topics(c ? all.filter(x => x.cls === c) : all).forEach(t => tpRows.push([c || 'НИЙТ', t.topic, round1(t.s), t.max, round1(t.p)])));
-  XLS.writeSheets([['Сурагчид', stRows], ['Ангиуд', clsRows], ['Даалгавар', itRows], ['Сэдэв', tpRows]], `analiz_${e.id}.xlsx`);
-}
+function exportAnalysis(e, rows, title) { REPORT.excel(e, rows, title); }
 
 /* ============================================================ ТОХИРГОО */
 Pages.settings = v => {

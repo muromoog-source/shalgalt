@@ -17,7 +17,7 @@ const ANA = {
   summary(rows) {
     const S = DB.data.settings;
     const ps = rows.map(x => x.p), sc = rows.map(x => x.score);
-    const grades = { A: 0, B: 0, C: 0, D: 0, F: 0 };
+    const grades = Object.fromEntries(GRADES.map(k => [k, 0]));
     rows.forEach(x => grades[letterGrade(x.p)]++);
     return {
       n: rows.length, mean: mean(sc), meanP: mean(ps), median: median(sc), sd: stdev(sc),

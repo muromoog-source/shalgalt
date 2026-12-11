@@ -134,3 +134,35 @@
 .q-block.img-block .q-img { float: none; display: block; max-width: 100%; max-height: 52mm; margin: 1mm auto; }
 .page.material.c1 .q-block.img-block .q-img { max-height: 48mm; max-width: 100%; }
 .page.material.c2 .q-block.img-block .q-img, .page.material.c3 .q-block.img-block .q-img, .page.material.c4 .q-block.img-block .q-img { max-height: 42mm; max-width: 100%; }
+
+/* --- Шалгалтын дүгнэлт (нэг нүүр A4) --- */
+.page.report { width: 210mm; height: 297mm; padding: 9mm 10mm 8mm; font-family: Arial, Helvetica, sans-serif; font-size: 8.6pt; color: #1a1a1a; display: flex; flex-direction: column; gap: 2.6mm; }
+.report h1 { font-size: 15pt; margin: .5mm 0; color: #1f3864; letter-spacing: .3mm; }
+.report h3 { font-size: 9pt; margin: 0 0 1.2mm; color: #1f3864; border-bottom: .3mm solid #d9e2f3; padding-bottom: .6mm; }
+.rp-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: .7mm solid #1f3864; padding-bottom: 1.8mm; }
+.rp-school { font-size: 8pt; color: #555; text-transform: uppercase; }
+.rp-exam { font-size: 11pt; font-weight: bold; }
+.rp-sub, .rp-date { font-size: 8pt; color: #555; }
+.rp-date { text-align: right; }
+.rp-kpi { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1.5mm; }
+.rp-kpi > div { background: #f2f5fb; border-radius: 1.5mm; padding: 1.5mm 1mm; text-align: center; }
+.rp-kpi b { display: block; font-size: 12pt; color: #1f3864; }
+.rp-kpi b small { font-size: 8pt; color: #666; }
+.rp-kpi span { font-size: 7pt; color: #555; }
+.rp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+.rp-box { border: .25mm solid #d0d7e5; border-radius: 1.5mm; padding: 1.8mm 2mm; overflow: hidden; }
+.rp-box img { display: block; max-width: 100%; }
+.rp-t { width: 100%; border-collapse: collapse; font-size: 7.6pt; }
+.rp-t th { background: #d9e2f3; text-align: left; padding: .7mm 1mm; }
+.rp-t td { border-bottom: .2mm solid #e3e3e3; padding: .45mm 1mm; vertical-align: top; }
+.rp-t .c { text-align: center; } .rp-t .sm, .report .sm { font-size: 7pt; color: #444; }
+.rp-t .gt { color: #15803d; font-weight: bold; } .rp-t .yt { color: #b45309; font-weight: bold; } .rp-t .rt { color: #c00; font-weight: bold; }
+.rp-bar { position: relative; width: 42%; }
+.rp-bar i { display: block; height: 3mm; border-radius: .8mm; } .rp-bar i.g { background: #16a34a; } .rp-bar i.y { background: #f0b429; } .rp-bar i.r { background: #dc2626; }
+.rp-bar b { position: absolute; right: 1mm; top: .4mm; font-size: 7pt; }
+.rp-ok { color: #15803d; margin: 1mm 0; }
+.rp-conc { flex: 1; min-height: 0; }
+.rp-conc ul { margin: 0; padding-left: 4.5mm; } .rp-conc li { margin-bottom: .8mm; line-height: 1.3; }
+.rp-foot { display: flex; justify-content: space-between; gap: 6mm; font-size: 6.8pt; color: #666; border-top: .25mm solid #ccc; padding-top: 1mm; }
+.rp-prev { overflow: auto; background: #888; padding: 10px; }
+.rp-prev .page.report { margin: 0 auto; box-shadow: 0 2px 10px rgba(0,0,0,.3); }

@@ -183,10 +183,9 @@ function gradeAnswers(questions, answers) {
   return { score: Math.round(score * 100) / 100, max, details };
 }
 
-function letterGrade(p) {
-  if (p >= 90) return 'A';
-  if (p >= 80) return 'B';
-  if (p >= 70) return 'C';
-  if (p >= 60) return 'D';
-  return 'F';
-}
+/* Дүнгийн шатлал I–VIII: 90%↑ VIII, 80%↑ VII, … 30%↑ II, 30%↓ I */
+const GRADES = ['VIII', 'VII', 'VI', 'V', 'IV', 'III', 'II', 'I'];
+const GRADE_MIN = [90, 80, 70, 60, 50, 40, 30, 0];
+const GRADE_COL = ['#15803d', '#16a34a', '#65a30d', '#a3a312', '#ca8a04', '#ea580c', '#dc2626', '#991b1b'];
+function letterGrade(p) { return GRADES[GRADE_MIN.findIndex(m => p >= m - 1e-9)] || 'I'; }
+const gradeRange = i => i === GRADES.length - 1 ? '<30%' : GRADE_MIN[i] + '%+';
