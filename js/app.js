@@ -252,7 +252,7 @@ function editResult(r) {
   const e = DB.exam(r.examId); if (!e) return toast('Шалгалт олдсонгүй', 'err');
   const m = modal('<div id="resBox"></div>', { wide: true, onClose: () => App.refresh() });
   showScanResult({ ok: true, manual: true, exam: e, variant: r.variant, qr: { examId: e.id, variant: r.variant, code: r.code }, code: r.code,
-    questions: r.variant ? DB.variantQuestions(e, r.variant - 1) : null, answers: [...r.answers] }, () => m.close());
+    origCode: r.code, questions: r.variant ? DB.variantQuestions(e, r.variant - 1) : null, answers: [...r.answers] }, () => m.close());
 }
 
 /* ============================================================ СУРАГЧИД */
@@ -1110,6 +1110,28 @@ function drawCrop(cv, b) {
   cx.putImageData(im, 0, 0);
 }
 
+/* Шифр (код) гараар оруулах/засах талбар */
+function codeInput(id, code) {
+  return `<label class="code-edit" title="4 оронтой шифрийг гараар бичиж засна">✎ Шифр<input id="${id}" class="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" value="${esc(code || '')}" placeholder="____"></label>`;
+}
+function bindCodeInput(el, set) {
+  if (!el) return;
+  el.oninput = () => { const v = el.value.replace(/\D/g, '').slice(0, 4); if (v !== el.value) el.value = v; if (v.length === 4) set(v); };
+  el.onchange = () => { const v = el.value.replace(/\D/g, ''); if (v.length && v.length !== 4) { el.style.borderColor = 'var(--bad)'; toast('Шифр 4 оронтой байна', 'warn'); } };
+  el.onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); };
+}
+/* Код өөрчилсөн бол хуучин үр дүнг шинэ код руу шилжүүлэх */
+function saveResultCode(e, code, origCode, isEdit) {
+  const ex = DB.data.results.find(x => x.examId === e.id && x.code === code);
+  if (isEdit && origCode && code !== origCode) {
+    if (ex && !confirmBox(`${code} шифртэй сурагчийн үр дүн аль хэдийн байна. Түүнийг солих уу?`)) return false;
+    DB.data.results = DB.data.results.filter(x => !(x.examId === e.id && x.code === origCode));
+    return true;
+  }
+  if (ex && !isEdit && !confirmBox('Хуучин үр дүнг солих уу?')) return false;
+  return true;
+}
+
 function showScanResult(r, onDone) {
   if (Scanner.stream && !onDone && $('#sfPanel')) return showScanPanel(r);
   const box = $('#resBox');
@@ -1149,14 +1171,15 @@ function showScanResult(r, onDone) {
         ${r.ctx ? `<select id="rsEx" class="small" style="padding:4px 6px" title="Өөр шалгалтын хуудас бол"><option value="">Өөр шалгалтаар унших…</option>${DB.data.exams.filter(x => x.id !== e.id).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>` : ''}</div></div>
       <div class="score-big">${fmtNum(g.score)}<span class="mut" style="font-size:16px">/${fmtNum(g.max)} · ${fmtNum(g.max ? g.score / g.max * 100 : 0)}%</span></div></div>
       <div class="row" style="margin:8px 0">
-        ${r.qr.code ? `<span>Код: <b class="code">${esc(code)}</b></span> <b>${st ? esc(st.last + ' ' + st.first + ' · ' + st.cls) : '<span style="color:var(--warn)">Бүртгэлгүй код</span>'}</b>`
+        ${codeInput('rsCode', code)}
+        ${r.qr.code ? `<b>${st ? esc(st.last + ' ' + st.first + ' · ' + st.cls) : code ? '<span style="color:var(--warn)">Бүртгэлгүй код</span>' : ''}</b>`
         : `${r.codeSrc === 'hand' ? `<div style="width:100%"><div class="row" style="gap:6px">${(r.codeBoxes || []).map((b, i) => `<div style="text-align:center"><canvas data-cb="${i}" width="40" height="40" style="width:46px;height:46px;border:2px solid ${b.blank ? '#ccc' : b.p < OMR.DIGIT_CONF ? '#f59e0b' : '#2563eb'};border-radius:6px"></canvas><div class="small"><b>${b.blank ? '·' : b.d}</b></div></div>`).join('')}
             <div class="grow small">Гараар бичсэн код: <b class="code">${esc((r.codeRaw || '').replace(/_/g, '·'))}</b><br>
             ${code ? `→ <b class="code">${esc(code)}</b> ${st ? esc(st.last + ' ' + st.first + ' · ' + st.cls) : '<span style="color:var(--warn)">бүртгэлгүй</span>'}` : '<span style="color:var(--bad)">танигдсангүй</span>'}
             ${codeLow ? '<br><b style="color:var(--warn)">⚠ Эргэлзээтэй — сурагчийг шалгана уу</b>' : ''}</div></div></div>` : ''}
           <label class="f grow">${r.codeSrc === 'hand' ? 'Сурагч (шаардлагатай бол солино)' : 'Сурагч сонгох (хоосон хуудас)'}<select id="rsSt"><option value="">— сонгох —</option>${studs.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(s.cls)} · ${esc(s.last)} ${esc(s.first)} (${esc(s.code)})</option>`).join('')}</select></label>`}
       </div>
-      ${exist && !r.manual ? `<div class="note">Энэ сурагчийн үр дүн өмнө нь хадгалагдсан байна (${fmtNum(gradeAnswers(qs, exist.answers).score)} оноо). Хадгалбал солигдоно.</div>` : ''}
+      ${exist && (!r.manual || (r.origCode && code !== r.origCode)) ? `<div class="note">Энэ сурагчийн үр дүн өмнө нь хадгалагдсан байна (${fmtNum(gradeAnswers(qs, exist.answers).score)} оноо). Хадгалбал солигдоно.</div>` : ''}
       ${(bl => bl.length ? `<div class="note">○ <b>${bl.length} даалгавар хоосон</b> (будаагүй/бичээгүй): ${bl.join(', ')}-р даалгавар. Сурагч үнэхээр хоосон орхисон эсэхийг шалгана уу.</div>` : '')(blankItems(qs, ans))}
       ${lowSet.size ? `<div class="note">⚠ ${lowQ.size} даалгаварт эргэлзээтэй уншилт байна (сул/баллуурдсан дугуй эсвэл тодорхой бус цифр). Шар хүрээтэй даалгавар дээр дарж зурагтай нь харьцуулна уу.</div>` : ''}
       <div class="ans-grid" style="margin-top:10px">${qs.map((q, i) => {
@@ -1173,6 +1196,7 @@ function showScanResult(r, onDone) {
     </div>`;
     if (r.G) OMR.drawOverlay(r, $('#ovc'));
     if ($('#rsSt')) $('#rsSt').onchange = ev => { code = ev.target.value; codeLow = false; render(); };
+    bindCodeInput($('#rsCode'), v => { if (v === code) return; code = v; codeLow = false; render(); const c = $('#rsCode'); if (c) { c.focus(); c.setSelectionRange(4, 4); } });
     $$('[data-var]', box).forEach(b => b.onclick = () => { r.variant = +b.dataset.var; qs = r.questions = DB.variantQuestions(e, r.variant - 1); render(); });
     if ($('#rsEx')) $('#rsEx').onchange = ev => { if (!ev.target.value) return; const r2 = OMR.readWith(r.ctx, qrFor(ev.target.value, code), true); r2.fname = r.fname; showScanResult(r2, onDone); };
     (r.codeBoxes || []).forEach((b, i) => { const cv = $(`canvas[data-cb="${i}"]`, box); if (cv) drawCrop(cv, b); });
@@ -1180,8 +1204,8 @@ function showScanResult(r, onDone) {
     $('#rsSave').onclick = () => {
       if (!code) return toast('Сурагчийг сонгоно уу', 'warn');
       if (codeLow && !confirmBox('Гараар бичсэн код эргэлзээтэй танигдсан. Сонгосон сурагч зөв үү?')) return;
-      const ex = DB.data.results.find(x => x.examId === e.id && x.code === code);
-      if (ex && !r.manual && !confirmBox('Хуучин үр дүнг солих уу?')) return;
+      if (!DB.isCode(code) && !DB.studentByCode(code)) return toast('Шифр 4 оронтой тоо байх ёстой', 'warn');
+      if (!saveResultCode(e, code, r.origCode, !!r.manual)) return;
       DB.upsertResult({ examId: e.id, code, variant: r.variant, answers: ans.slice(), cls: (DB.studentByCode(code) || {}).cls || '', scannedAt: Date.now(), source: r.manual ? 'manual' : 'scan' });
       toast(`Хадгаллаа: ${fmtNum(g.score)}/${fmtNum(g.max)}`);
       box.innerHTML = `<div class="card empty">✓ Хадгалагдлаа (${esc(code)} — ${fmtNum(g.score)} оноо)</div>`;
@@ -1293,6 +1317,7 @@ function showScanPanel(r) {
         <div class="sf-who">${who}<div class="mut small">${esc(e.name)}</div>
           <div class="row tight" style="margin-top:4px">${e.variants.map((_, k) => `<button class="btn sm ${r.variant === k + 1 ? 'pri' : ''}" data-var="${k + 1}" style="padding:3px 9px">${varName(e, k)}</button>`).join('')}</div></div>
       </div>
+      <div class="sf-code">${codeInput('sfCode', code)}</div>
       ${needPick || !r.qr.code ? `<select id="sfSt" class="w100 sf-sel"><option value="">— сурагч сонгох —</option>${studs.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(s.cls)} · ${esc(s.last)} ${esc(s.first)} (${esc(s.code)})</option>`).join('')}</select>` : ''}
       ${warns.length ? `<div class="sf-warn">⚠ ${warns.join(' · ')}</div>` : ''}
       <div class="sf-grid">${qs.map((q, i) => {
@@ -1304,6 +1329,7 @@ function showScanPanel(r) {
       }).join('')}</div>
       <div class="sf-btns"><button class="btn lg" id="sfSkip">Алгасах</button><button class="btn ok lg" id="sfSave">✓ Хадгалах</button></div>`;
     if ($('#sfSt')) $('#sfSt').onchange = ev => { code = ev.target.value; codeLow = false; render(); };
+    bindCodeInput($('#sfCode'), v => { if (v === code) return; code = v; codeLow = false; render(); const c = $('#sfCode'); if (c) { c.focus(); c.setSelectionRange(4, 4); } });
     $$('[data-var]', panel).forEach(b => b.onclick = () => { r.variant = +b.dataset.var; qs = r.questions = DB.variantQuestions(e, r.variant - 1); render(); });
     $('#sfSkip').onclick = resume;
     $('#sfSave').onclick = () => {

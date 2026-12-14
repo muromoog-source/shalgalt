@@ -386,3 +386,9 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #f5f8ff; }
 /* Хоосон (будаагүй) даалгавар */
 .ac.bl, .ans.bl { background: #f1f5f9 !important; border: 1.5px dashed #64748b !important; color: #475569 !important; }
 .badge.blk { background: #fff7ed; color: #c2410c; border: 1px dashed #fb923c; font-weight: 700; }
+
+/* шифр гараар засах */
+.code-edit { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #556; font-weight: 600; margin-right: 8px; }
+.code-edit input { width: 84px; font-size: 18px; letter-spacing: 3px; text-align: center; padding: 4px 6px; border: 2px solid #93c5fd; border-radius: 8px; font-weight: 700; }
+.code-edit input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px #dbeafe; }
+.sf-code { margin: 6px 0; }
